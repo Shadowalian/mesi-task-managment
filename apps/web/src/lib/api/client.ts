@@ -1,7 +1,10 @@
 import axios from "axios";
+import { env } from "@/config/env";
+
+const apiRoot = env.apiBaseUrl.replace(/\/$/, "");
 
 export const apiClient = axios.create({
-  baseURL: "/api/v1",
+  baseURL: apiRoot ? `${apiRoot}/api/v1` : "/api/v1",
   withCredentials: true,
   withXSRFToken: true,
   headers: {

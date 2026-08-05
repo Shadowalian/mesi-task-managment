@@ -1,4 +1,5 @@
 import { apiClient } from "./client";
+import { env } from "@/config/env";
 
 let csrfPrimed = false;
 
@@ -8,7 +9,8 @@ let csrfPrimed = false;
  */
 export async function ensureCsrfCookie(): Promise<void> {
   if (csrfPrimed) return;
-  await apiClient.get("/sanctum/csrf-cookie", { baseURL: "/" });
+  const root = env.apiBaseUrl.replace(/\/$/, "");
+  await apiClient.get("/sanctum/csrf-cookie", { baseURL: root || "/" });
   csrfPrimed = true;
 }
 
