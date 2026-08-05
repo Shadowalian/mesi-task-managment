@@ -1,0 +1,167 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Light luxury: expensive green + aqua + white */
+  --background: 160 33% 98%;
+  --foreground: 160 28% 12%;
+
+  --card: 0 0% 100%;
+  --card-foreground: 160 28% 12%;
+
+  --popover: 0 0% 100%;
+  --popover-foreground: 160 28% 12%;
+
+  --primary: 155 46% 33%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 158 32% 92%;
+  --secondary-foreground: 158 35% 22%;
+
+  --accent: 178 49% 70%;
+  --accent-foreground: 180 40% 14%;
+
+  --muted: 158 28% 94%;
+  --muted-foreground: 160 12% 40%;
+
+  --destructive: 350 70% 52%;
+  --destructive-foreground: 0 0% 100%;
+
+  --success: 152 55% 36%;
+  --success-foreground: 0 0% 100%;
+
+  --warning: 38 92% 50%;
+  --warning-foreground: 30 40% 12%;
+
+  --border: 158 22% 88%;
+  --input: 158 22% 88%;
+  --ring: 155 46% 33%;
+
+  --radius: 0.85rem;
+
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --font-body: "Outfit", ui-sans-serif, system-ui, sans-serif;
+
+  --sidebar: 0 0% 100%;
+  --sidebar-foreground: 160 28% 16%;
+  --sidebar-border: 158 22% 90%;
+  --sidebar-accent: 155 46% 33%;
+}
+
+.dark {
+  --background: 160 20% 8%;
+  --foreground: 158 25% 94%;
+
+  --card: 160 18% 11%;
+  --card-foreground: 158 25% 94%;
+
+  --popover: 160 18% 11%;
+  --popover-foreground: 158 25% 94%;
+
+  --primary: 155 42% 48%;
+  --primary-foreground: 160 30% 8%;
+
+  --secondary: 160 16% 18%;
+  --secondary-foreground: 158 30% 90%;
+
+  --accent: 178 40% 45%;
+  --accent-foreground: 180 30% 96%;
+
+  --muted: 160 14% 16%;
+  --muted-foreground: 158 12% 62%;
+
+  --destructive: 350 65% 48%;
+  --destructive-foreground: 0 0% 100%;
+
+  --success: 152 45% 42%;
+  --success-foreground: 0 0% 100%;
+
+  --warning: 38 85% 52%;
+  --warning-foreground: 30 40% 10%;
+
+  --border: 160 14% 20%;
+  --input: 160 14% 20%;
+  --ring: 155 42% 48%;
+
+  --sidebar: 160 22% 9%;
+  --sidebar-foreground: 158 20% 90%;
+  --sidebar-border: 160 14% 16%;
+  --sidebar-accent: 155 42% 48%;
+}
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
+  --color-warning: hsl(var(--warning));
+  --color-warning-foreground: hsl(var(--warning-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-sidebar: hsl(var(--sidebar));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 0.25rem);
+  --radius-sm: calc(var(--radius) - 0.4rem);
+  --radius-xl: calc(var(--radius) + 0.4rem);
+
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-body);
+    font-feature-settings: "ss01";
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  ::selection {
+    background-color: hsl(var(--primary) / 0.2);
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--border));
+    border-radius: 999px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .card-shadow {
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.03), 0 10px 28px -14px rgb(45 122 90 / 0.18);
+  }
+}
