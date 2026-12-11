@@ -29,6 +29,7 @@ class Order extends Model
         'customer_id',
         'created_by',
         'assigned_manager_id',
+        'assigned_receptionist_id',
         'status',
         'held_from_status',
         'priority',
@@ -78,6 +79,11 @@ class Order extends Model
     public function assignedManager(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_manager_id');
+    }
+
+    public function assignedReceptionist(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_receptionist_id');
     }
 
     public function items(): HasMany

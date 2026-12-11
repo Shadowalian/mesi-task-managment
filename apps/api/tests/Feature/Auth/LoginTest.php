@@ -42,26 +42,50 @@ class LoginTest extends TestCase
         ]);
         $user->assignRole(RoleName::BranchReceptionist->value);
 
-        $this->withHeaders([
-            'Origin' => 'http://localhost:5173',
-            'Referer' => 'http://localhost:5173',
-        ]);
-
-        $this->get('/sanctum/csrf-cookie');
-
         $response = $this->postJson('/api/v1/auth/login', [
             'email' => 'reception@br01.printhouse.test',
             'password' => 'password',
         ]);
 
+        // The API issues Bearer tokens (no cookie session), so verify the token works.
         $response
             ->assertOk()
             ->assertJsonPath('data.email', 'reception@br01.printhouse.test')
             ->assertJsonStructure([
                 'data' => ['id', 'name', 'email', 'roles', 'permissions'],
+                'token',
             ]);
 
-        $this->assertAuthenticatedAs($user);
+        $token = $response->json('token');
+        $this->assertIsString($token);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken($token)
+            ->getJson('/api/v1/auth/me')
+            ->assertOk()
+            ->assertJsonPath('data.id', $user->id);
+    }
+
+    #[Test]
+    public function deactivated_user_with_live_token_gets_403_not_500(): void
+    {
+        $branch = Branch::query()->where('code', 'BR-01')->firstOrFail();
+
+        $user = User::factory()->create([
+            'branch_id' => $branch->id,
+            'is_active' => true,
+        ]);
+        $user->assignRole(RoleName::BranchReceptionist->value);
+        $token = $user->createToken('web')->plainTextToken;
+
+        $user->update(['is_active' => false]);
+
+        $this->withToken($token)
+            ->getJson('/api/v1/auth/me')
+            ->assertForbidden();
+
+        $this->assertSame(0, $user->tokens()->count(), 'Token should be revoked.');
     }
 
     #[Test]

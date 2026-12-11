@@ -26,7 +26,9 @@ class TransitionOrderStatus
         array $meta = [],
     ): Order {
         return DB::transaction(function () use ($order, $to, $changedBy, $reason, $meta): Order {
-            $order = Order::query()->lockForUpdate()->findOrFail($order->getKey());
+            // Ignore BranchScope: designers/workshop only see a subset of orders,
+            // but status transitions still need the locked row.
+            $order = Order::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($order->getKey());
 
             $from = $order->status;
 

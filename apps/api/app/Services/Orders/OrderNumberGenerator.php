@@ -18,6 +18,8 @@ class OrderNumberGenerator
 
         return $this->sequenceGenerator->next($prefix, function () use ($prefix): int {
             $latest = Order::query()
+                // Numbers are globally unique: ignore branch scope and soft deletes.
+                ->withoutGlobalScopes()
                 ->where('number', 'like', $prefix.'-%')
                 ->lockForUpdate()
                 ->orderByDesc('number')

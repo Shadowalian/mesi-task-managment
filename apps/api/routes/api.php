@@ -73,6 +73,7 @@ Route::prefix('v1')->group(function () {
         Route::post('orders/{order}/confirm', [OrderController::class, 'confirm']);
         Route::post('orders/{order}/status', [OrderController::class, 'transition']);
         Route::post('orders/{order}/cancel', [OrderController::class, 'cancel']);
+        Route::post('orders/{order}/advance-payment', [OrderController::class, 'recordAdvance']);
         Route::get('orders/{order}/history', [OrderController::class, 'history']);
         Route::get('orders/{order}/timeline', [OrderController::class, 'timeline']);
 

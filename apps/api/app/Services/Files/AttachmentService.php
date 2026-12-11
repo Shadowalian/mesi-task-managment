@@ -19,9 +19,19 @@ class AttachmentService
         'image/png',
         'image/webp',
         'image/svg+xml',
+        'image/gif',
         'application/zip',
+        'application/x-zip-compressed',
         'application/vnd.adobe.illustrator',
         'application/postscript',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-powerpoint',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'text/plain',
+        'application/octet-stream',
     ];
 
     public function store(
@@ -42,7 +52,7 @@ class AttachmentService
             $attachable->getKey() ?? 'pending'
         );
 
-        $storedName = Str::uuid()->toString().'.'.$file->getClientOriginalExtension();
+        $storedName = Str::uuid()->toString().'.'.$this->safeExtension($file);
         $path = $file->storeAs($directory, $storedName, $disk);
         $checksum = hash_file('sha256', $file->getRealPath());
 
@@ -78,5 +88,31 @@ class AttachmentService
         if ($mime !== null && ! in_array($mime, $this->allowedMimes, true)) {
             throw new \InvalidArgumentException("File type [{$mime}] is not allowed.");
         }
+
+        // application/octet-stream is allowed (design files), so the MIME check alone
+        // would let through scripts. Block executable / browser-rendered extensions.
+        $clientExt = strtolower($file->getClientOriginalExtension());
+        if (in_array($clientExt, self::BLOCKED_EXTENSIONS, true)) {
+            throw new \InvalidArgumentException("File extension [.{$clientExt}] is not allowed.");
+        }
+    }
+
+    /** @var array<int, string> */
+    private const BLOCKED_EXTENSIONS = [
+        'php', 'phtml', 'phar', 'php3', 'php4', 'php5', 'php7', 'php8', 'pht',
+        'html', 'htm', 'xhtml', 'shtml', 'js', 'mjs', 'exe', 'bat', 'cmd', 'sh',
+        'cgi', 'pl', 'py', 'jsp', 'asp', 'aspx', 'htaccess',
+    ];
+
+    /** Extension for the stored file: alphanumeric only, never one we block. */
+    private function safeExtension(UploadedFile $file): string
+    {
+        $ext = strtolower((string) $file->getClientOriginalExtension());
+
+        if ($ext === '' || ! preg_match('/^[a-z0-9]{1,10}$/', $ext) || in_array($ext, self::BLOCKED_EXTENSIONS, true)) {
+            $ext = $file->guessExtension() ?? 'bin';
+        }
+
+        return $ext;
     }
 }

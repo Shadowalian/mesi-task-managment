@@ -17,8 +17,9 @@ import { formatDateTime } from "@/lib/utils/format-date";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { ORDER_PRIORITY_LABELS, ORDER_STATUS_LABELS, ORDER_STATUS_TONE, type OrderStatus } from "@/types/enums";
 import { useOrder, useOrderActions, useOrderTimeline } from "@/features/orders/hooks";
-import { startOrder } from "@/features/orders/api";
-import { attachmentDownloadPath, uploadOrderAttachment } from "@/features/orders/attachments-api";
+import { assignOrderReceptionist, recordOrderAdvance, startOrder } from "@/features/orders/api";
+import { formatCurrency } from "@/lib/utils/format-currency";
+import { openAttachment, uploadOrderAttachment } from "@/features/orders/attachments-api";
 import {
   assignDesignRequest,
   approveDesignVersion,
@@ -40,10 +41,35 @@ export function OrderDetailPage() {
   const [busy, setBusy] = useState(false);
   const [designerId, setDesignerId] = useState("");
   const [workshopUserId, setWorkshopUserId] = useState("");
-  const [extraFiles, setExtraFiles] = useState<File[]>([]);
+  const [receptionistId, setReceptionistId] = useState("");
+  const [advanceAmount, setAdvanceAmount] = useState("");
+  const [advanceNotes, setAdvanceNotes] = useState("");
+  const [uploadingFiles, setUploadingFiles] = useState(false);
+
+  const designRequest = order?.design_requests?.[0];
+  const designId = designRequest?.id;
+  const productionJob = order?.production_jobs?.[0];
+  const needsWorkshopAssign =
+    !!productionJob &&
+    !productionJob.assigned_to &&
+    ["design_approved", "waiting_production", "printing"].includes(order?.status ?? "");
+
+  const isManagerEarly =
+    user?.roles?.includes("manager") || user?.roles?.includes("super_admin");
+  const isAssignedReceptionistEarly =
+    !!order?.assigned_receptionist_id &&
+    Number(order.assigned_receptionist_id) === Number(user?.id);
+  // Only desk roles may list teammates. Designers/workshop get 403 on /users otherwise.
+  const canLoadAssignees =
+    !!order &&
+    (isManagerEarly ||
+      isAssignedReceptionistEarly ||
+      (!order.assigned_receptionist_id &&
+        !!user?.roles?.includes("branch_receptionist")));
 
   const designers = useQuery({
     queryKey: ["users", "designers"],
+    enabled: canLoadAssignees,
     queryFn: async () => {
       const { data } = await apiClient.get<{ data: User[] } | User[]>("/users", {
         params: { role: "designer", per_page: 50 },
@@ -54,6 +80,7 @@ export function OrderDetailPage() {
 
   const workshopUsers = useQuery({
     queryKey: ["users", "workshop"],
+    enabled: canLoadAssignees,
     queryFn: async () => {
       const { data } = await apiClient.get<{ data: User[] } | User[]>("/users", {
         params: { role: "workshop_receptionist", per_page: 50 },
@@ -62,15 +89,19 @@ export function OrderDetailPage() {
     },
   });
 
-  const designRequest = order?.design_requests?.[0];
-  const designId = designRequest?.id;
+  const receptionists = useQuery({
+    queryKey: ["users", "receptionists"],
+    enabled: !!order && !!isManagerEarly,
+    queryFn: async () => {
+      const { data } = await apiClient.get<{ data: User[] } | User[]>("/users", {
+        params: { role: "branch_receptionist", per_page: 50 },
+      });
+      return Array.isArray(data) ? data : data.data ?? [];
+    },
+  });
+
   const selectedDesigner = designers.data?.find((d) => String(d.id) === designerId);
   const selectedWorkshop = workshopUsers.data?.find((d) => String(d.id) === workshopUserId);
-  const productionJob = order?.production_jobs?.[0];
-  const needsWorkshopAssign =
-    !!productionJob &&
-    !productionJob.assigned_to &&
-    ["design_approved", "waiting_production"].includes(order?.status ?? "");
 
   const versions = useQuery({
     queryKey: ["design-requests", designId, "versions"],
@@ -115,15 +146,116 @@ export function OrderDetailPage() {
     );
   }
 
-  const isReceptionist =
-    user?.roles?.includes("branch_receptionist") ||
-    user?.roles?.includes("manager") ||
-    user?.roles?.includes("super_admin");
+  const isManager = user?.roles?.includes("manager") || user?.roles?.includes("super_admin");
   const isDesigner = user?.roles?.includes("designer");
   const isWorkshop = user?.roles?.includes("workshop_receptionist");
+  const isAssignedReceptionist =
+    !!order.assigned_receptionist_id && Number(order.assigned_receptionist_id) === Number(user?.id);
+
+  // Receptionist runs day-to-day after handoff; managers can always oversee and act.
+  const isDeskOwner =
+    isManager ||
+    (order.assigned_receptionist_id
+      ? isAssignedReceptionist
+      : !!user?.roles?.includes("branch_receptionist"));
+  // Designers and workshop staff never see prices or advances.
+  const canSeeMoney = order.can_see_money ?? (isManager || !!user?.roles?.includes("branch_receptionist"));
+  const canHandOff =
+    isManager && !["cancelled", "completed", "delivered"].includes(order.status);
+
+  const flowWhere = (() => {
+    const receptionist = order.assigned_receptionist?.name;
+    const designer = designRequest?.assigned_designer?.name;
+    const workshop = productionJob?.assignee?.name;
+    if (["draft", "quotation", "pending_payment", "confirmed"].includes(order.status)) {
+      return {
+        stage: "Not started",
+        detail: receptionist
+          ? `${receptionist} should start this job.`
+          : "Needs a receptionist follow-up, then start.",
+      };
+    }
+    if (order.status === "waiting_design") {
+      if (!designRequest?.assigned_designer_id) {
+        return {
+          stage: "Waiting for designer",
+          detail: receptionist
+            ? `${receptionist} needs to pick a designer.`
+            : "Send this job to a designer.",
+        };
+      }
+      return {
+        stage: "With designer",
+        detail: `${designer ?? "Designer"} has it — waiting for artwork.`,
+      };
+    }
+    if (order.status === "designing" || order.status === "revision_requested") {
+      if (designRequest?.status === "submitted_for_review" || latestSubmitted) {
+        return {
+          stage: "Design ready to check",
+          detail: receptionist
+            ? `${receptionist} should approve or ask for changes.`
+            : "Approve the design or ask for changes.",
+        };
+      }
+      return {
+        stage: "Designer working",
+        detail:
+          order.status === "revision_requested"
+            ? `${designer ?? "Designer"} is fixing changes.`
+            : `${designer ?? "Designer"} is working on artwork.`,
+      };
+    }
+    if (order.status === "design_approved" || order.status === "waiting_production") {
+      if (!productionJob?.assigned_to) {
+        return {
+          stage: "Ready for workshop",
+          detail: receptionist
+            ? `${receptionist} needs to send it to a workshop person.`
+            : "Send this job to someone in the workshop.",
+        };
+      }
+      return {
+        stage: "In workshop",
+        detail: `Assigned to ${workshop}.`,
+      };
+    }
+    if (["printing", "finishing", "quality_check", "packaging"].includes(order.status)) {
+      if (!productionJob?.assigned_to) {
+        return {
+          stage: "Workshop (unassigned)",
+          detail: receptionist
+            ? `${receptionist} still needs to assign a workshop person.`
+            : "Assign a workshop person so they can see it.",
+        };
+      }
+      return {
+        stage: "In workshop",
+        detail: `${workshop} is making it (${ORDER_STATUS_LABELS[order.status]}).`,
+      };
+    }
+    if (order.status === "ready_for_pickup") {
+      return {
+        stage: "Ready for customer",
+        detail: receptionist
+          ? `${receptionist} can give it to the customer.`
+          : "Ready to hand to the customer.",
+      };
+    }
+    if (order.status === "delivered" || order.status === "completed") {
+      return { stage: "Done", detail: ORDER_STATUS_LABELS[order.status] };
+    }
+    if (order.status === "cancelled") {
+      return { stage: "Cancelled", detail: "This job was cancelled." };
+    }
+    return {
+      stage: ORDER_STATUS_LABELS[order.status] ?? order.status,
+      detail: receptionist ? `Follow-up: ${receptionist}` : "No receptionist assigned yet.",
+    };
+  })();
 
   const nextStep = (() => {
-    if (["draft", "quotation", "pending_payment"].includes(order.status) && isReceptionist) {
+    if (["draft", "quotation", "pending_payment"].includes(order.status) && isDeskOwner) {
       return {
         title: "Start this job",
         help: order.items?.some((i) => i.requires_design)
@@ -138,7 +270,7 @@ export function OrderDetailPage() {
     if (
       order.status === "waiting_design" &&
       designId &&
-      isReceptionist &&
+      isDeskOwner &&
       (!designRequest?.status || designRequest.status === "pending")
     ) {
       return {
@@ -172,7 +304,7 @@ export function OrderDetailPage() {
       };
     }
 
-    if (order.status === "waiting_design" && designRequest?.status === "assigned" && isReceptionist) {
+    if (order.status === "waiting_design" && designRequest?.status === "assigned" && isDeskOwner) {
       return {
         title: "Waiting on designer",
         help: "Designer has the job. Open the design page when they send artwork.",
@@ -185,9 +317,9 @@ export function OrderDetailPage() {
     if (
       (order.status === "designing" || order.status === "revision_requested") &&
       designId &&
-      (isDesigner || isReceptionist)
+      (isDesigner || isDeskOwner)
     ) {
-      if (latestSubmitted && isReceptionist) {
+      if (latestSubmitted && isDeskOwner) {
         return {
           title: "Check the design",
           help: "Approve when it looks right, then assign someone in the workshop.",
@@ -214,7 +346,7 @@ export function OrderDetailPage() {
       };
     }
 
-    if (latestSubmitted && isReceptionist && designRequest?.status === "submitted_for_review") {
+    if (latestSubmitted && isDeskOwner && designRequest?.status === "submitted_for_review") {
       return {
         title: "Check the design",
         help: "Approve when it looks right, then assign someone in the workshop.",
@@ -230,7 +362,7 @@ export function OrderDetailPage() {
       };
     }
 
-    if (needsWorkshopAssign && isReceptionist && productionJob) {
+    if (needsWorkshopAssign && isDeskOwner && productionJob) {
       return {
         title: "Send to workshop",
         help: "Pick who in the workshop should make this. Only they will see it on their board.",
@@ -244,7 +376,12 @@ export function OrderDetailPage() {
           }
           await run(async () => {
             await assignProductionJob(productionJob.id, selectedWorkshop.id);
-            if (order.status === "waiting_production" || order.status === "design_approved") {
+            // Only waiting_production → printing is allowed. design_approved is
+            // moved to waiting_production when production jobs are generated.
+            if (order.status === "waiting_production") {
+              await actions.transition.mutateAsync({ status: "printing" });
+            } else if (order.status === "design_approved") {
+              await actions.transition.mutateAsync({ status: "waiting_production" });
               await actions.transition.mutateAsync({ status: "printing" });
             }
           }, "Sent to workshop");
@@ -269,7 +406,7 @@ export function OrderDetailPage() {
 
       return {
         title: "Workshop is making it",
-        help: isReceptionist
+        help: isDeskOwner
           ? `Assigned to ${productionJob?.assignee?.name ?? "workshop"}. After they finish, the job returns here for the client.`
           : "Advance production stages until the job is ready to return to the branch.",
         icon: Factory,
@@ -278,7 +415,7 @@ export function OrderDetailPage() {
       };
     }
 
-    if (order.status === "ready_for_pickup" && isReceptionist) {
+    if (order.status === "ready_for_pickup" && isDeskOwner) {
       return {
         title: "Give to customer",
         help: "Workshop sent this back. Hand it to the client at your office.",
@@ -289,7 +426,7 @@ export function OrderDetailPage() {
       };
     }
 
-    if (order.status === "delivered" && isReceptionist) {
+    if (order.status === "delivered" && isDeskOwner) {
       return {
         title: "Almost done",
         help: "Mark the job finished when everything is settled.",
@@ -306,9 +443,11 @@ export function OrderDetailPage() {
     <PageContainer>
       <PageHeader
         title={order.number}
-        description={`${order.customer?.name ?? "Customer"} · ${order.branch?.name ?? "Office"} · started ${formatDateTime(order.created_at)}`}
+        description={`${order.customer?.name ?? "Customer"} · ${order.branch?.name ?? "Office"}${
+          order.assigned_receptionist?.name ? ` · follow-up ${order.assigned_receptionist.name}` : ""
+        } · started ${formatDateTime(order.created_at)}`}
         actions={
-          !["cancelled", "completed", "delivered"].includes(order.status) && isReceptionist ? (
+          !["cancelled", "completed", "delivered"].includes(order.status) && (isDeskOwner || isManager) ? (
             <Button
               size="sm"
               variant="destructive"
@@ -343,7 +482,172 @@ export function OrderDetailPage() {
             Workshop: {productionJob.assignee.name}
           </span>
         ) : null}
+        {order.assigned_receptionist?.name ? (
+          <span className="rounded-full bg-muted px-3 py-1 text-xs font-medium">
+            Follow-up: {order.assigned_receptionist.name}
+          </span>
+        ) : (
+          <span className="rounded-full bg-warning/20 px-3 py-1 text-xs font-medium text-foreground">
+            No receptionist assigned
+          </span>
+        )}
       </div>
+
+      {canHandOff ? (
+        <Card className="mb-6 card-shadow">
+          <CardContent className="flex flex-col gap-3 p-5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0 flex-1 space-y-2">
+              <p className="text-sm font-semibold text-foreground">Hand off to a receptionist</p>
+              <p className="text-xs text-muted-foreground">
+                Assign or change who follows up on this job (design send-off, client updates, pickup).
+              </p>
+              <select
+                className="h-10 w-full max-w-md rounded-lg border border-input bg-background px-3 text-sm"
+                value={receptionistId || (order.assigned_receptionist_id ? String(order.assigned_receptionist_id) : "")}
+                onChange={(e) => setReceptionistId(e.target.value)}
+              >
+                <option value="">Pick receptionist…</option>
+                {(receptionists.data ?? [])
+                  .filter((r) => r.is_active)
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                      {r.branch?.name ? ` · ${r.branch.name}` : ""}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                disabled={busy || !(receptionistId || order.assigned_receptionist_id)}
+                onClick={() => {
+                  const idToAssign = Number(receptionistId || order.assigned_receptionist_id);
+                  if (!idToAssign) {
+                    toast.error("Pick a receptionist first");
+                    return;
+                  }
+                  run(
+                    () => assignOrderReceptionist(order.id, idToAssign),
+                    "Receptionist assigned to follow up"
+                  );
+                }}
+              >
+                {order.assigned_receptionist_id ? "Update follow-up" : "Assign follow-up"}
+              </Button>
+              {order.assigned_receptionist_id ? (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() =>
+                    run(() => assignOrderReceptionist(order.id, null), "Follow-up cleared")
+                  }
+                >
+                  Clear
+                </Button>
+              ) : null}
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <Card className="mb-6 border-primary/20 bg-gradient-to-br from-secondary/80 to-accent/20 card-shadow">
+        <CardContent className="p-5">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Where this job is
+          </p>
+          <p className="mt-1 font-display text-lg font-semibold text-foreground">{flowWhere.stage}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{flowWhere.detail}</p>
+        </CardContent>
+      </Card>
+
+      {isManager && order.assigned_receptionist?.name && !isAssignedReceptionist ? (
+        <Card className="mb-6 card-shadow">
+          <CardContent className="p-5">
+            <p className="text-sm font-semibold text-foreground">
+              Follow-up: {order.assigned_receptionist.name}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              They handle day-to-day steps. As manager you can still see the job and act if needed.
+            </p>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {canSeeMoney ? (
+      <Card className="mb-6 card-shadow">
+        <CardHeader>
+          <CardTitle className="text-base">Money / advance</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-border bg-secondary/30 p-3">
+              <p className="text-xs text-muted-foreground">Job total</p>
+              <p className="font-display text-lg font-semibold">
+                {formatCurrency(order.total ?? 0, order.currency || "ETB")}
+              </p>
+            </div>
+            <div className="rounded-xl border border-border bg-secondary/30 p-3">
+              <p className="text-xs text-muted-foreground">Advance paid</p>
+              <p className="font-display text-lg font-semibold">
+                {formatCurrency(order.paid_amount ?? 0, order.currency || "ETB")}
+              </p>
+            </div>
+            <div className="rounded-xl border border-border bg-secondary/30 p-3">
+              <p className="text-xs text-muted-foreground">Still owed</p>
+              <p className="font-display text-lg font-semibold">
+                {formatCurrency(
+                  order.balance_due ?? Math.max(0, Number(order.total) - Number(order.paid_amount)),
+                  order.currency || "ETB"
+                )}
+              </p>
+            </div>
+          </div>
+
+          {(isDeskOwner || isManager) && !["cancelled", "delivered", "completed"].includes(order.status) ? (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+              <div className="space-y-1 sm:w-40">
+                <label className="text-xs font-medium text-muted-foreground">Add advance (ETB)</label>
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={advanceAmount}
+                  onChange={(e) => setAdvanceAmount(e.target.value)}
+                  className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm"
+                  placeholder="0.00"
+                />
+              </div>
+              <div className="flex-1 space-y-1">
+                <label className="text-xs font-medium text-muted-foreground">Note (optional)</label>
+                <input
+                  value={advanceNotes}
+                  onChange={(e) => setAdvanceNotes(e.target.value)}
+                  className="flex h-10 w-full rounded-lg border border-input bg-card px-3 text-sm"
+                  placeholder="Cash / transfer / receipt no."
+                />
+              </div>
+              <Button
+                disabled={busy || !advanceAmount}
+                onClick={() =>
+                  run(async () => {
+                    const amount = Number(advanceAmount);
+                    if (!amount || amount <= 0) throw new Error("Enter a valid advance amount");
+                    await recordOrderAdvance(order.id, {
+                      amount,
+                      notes: advanceNotes.trim() || undefined,
+                    });
+                    setAdvanceAmount("");
+                    setAdvanceNotes("");
+                  }, "Advance payment saved")
+                }
+              >
+                Save advance
+              </Button>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+      ) : null}
 
       {nextStep && (
         <Card className="mb-6 border-primary/20 bg-gradient-to-br from-secondary/80 to-accent/20 card-shadow">
@@ -457,35 +761,53 @@ export function OrderDetailPage() {
                           {file.uploader?.name ?? "Uploaded"} · {formatDateTime(file.created_at)}
                         </p>
                       </div>
-                      <a href={attachmentDownloadPath(file)} target="_blank" rel="noreferrer">
-                        <Button type="button" size="sm" variant="outline">
-                          <Download className="size-4" /> Open
-                        </Button>
-                      </a>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={async () => {
+                          try {
+                            await openAttachment(file);
+                          } catch (error) {
+                            toast.error(getApiErrorMessage(error));
+                          }
+                        }}
+                      >
+                        <Download className="size-4" /> Open
+                      </Button>
                     </li>
                   ))}
                 </ul>
               )}
 
-              {isReceptionist && !["cancelled", "completed"].includes(order.status) ? (
+              {isDeskOwner && !["cancelled", "completed"].includes(order.status) ? (
                 <div className="space-y-2 border-t border-border pt-4">
-                  <p className="text-xs text-muted-foreground">Add more logos or references</p>
-                  <FileDropzone files={extraFiles} onChange={setExtraFiles} maxFiles={5} />
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={!extraFiles.length || busy}
-                    onClick={() =>
-                      run(async () => {
-                        for (const file of extraFiles) {
-                          await uploadOrderAttachment(order.id, file);
+                  <p className="text-xs text-muted-foreground">
+                    {uploadingFiles
+                      ? "Uploading…"
+                      : "Add more logos or references — files upload as soon as you pick them."}
+                  </p>
+                  <FileDropzone
+                    files={[]}
+                    maxFiles={5}
+                    onChange={(picked) => {
+                      if (!picked.length || uploadingFiles || busy) return;
+                      void (async () => {
+                        setUploadingFiles(true);
+                        try {
+                          for (const file of picked) {
+                            await uploadOrderAttachment(order.id, file);
+                          }
+                          toast.success(picked.length === 1 ? "File attached" : "Files attached");
+                          await refetch();
+                        } catch (error) {
+                          toast.error(getApiErrorMessage(error));
+                        } finally {
+                          setUploadingFiles(false);
                         }
-                        setExtraFiles([]);
-                      }, "Files attached")
-                    }
-                  >
-                    Upload files
-                  </Button>
+                      })();
+                    }}
+                  />
                 </div>
               ) : null}
             </CardContent>

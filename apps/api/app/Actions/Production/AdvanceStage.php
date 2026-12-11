@@ -45,7 +45,10 @@ class AdvanceStage
             $notes,
             $type,
         ): ProductionJob {
-            $job = ProductionJob::query()->lockForUpdate()->findOrFail($job->getKey());
+            $job = ProductionJob::query()
+                ->withoutGlobalScopes()
+                ->lockForUpdate()
+                ->findOrFail($job->getKey());
 
             $fromStage = $job->current_stage;
             $route = $job->stage_route ?? [];
@@ -161,7 +164,7 @@ class AdvanceStage
 
     private function markOrderReadyForPickup(ProductionJob $job, User $operator): void
     {
-        $order = $job->order()->lockForUpdate()->first();
+        $order = $job->order()->withoutGlobalScopes()->lockForUpdate()->first();
 
         if ($order === null) {
             return;
@@ -183,6 +186,7 @@ class AdvanceStage
 
         while ($order->status !== OrderStatus::ReadyForPickup) {
             $next = match ($order->status) {
+                OrderStatus::DesignApproved => OrderStatus::WaitingProduction,
                 OrderStatus::WaitingProduction => OrderStatus::Printing,
                 OrderStatus::Printing => OrderStatus::Finishing,
                 OrderStatus::Finishing => OrderStatus::QualityCheck,
@@ -192,7 +196,9 @@ class AdvanceStage
             };
 
             if ($next === null) {
-                return;
+                // Last resort: if somehow still short of pickup, stop without rolling back
+                // the production return — desk can still see returned_to_branch on the job.
+                break;
             }
 
             $order = $this->transitionOrderStatus->execute(
@@ -208,15 +214,24 @@ class AdvanceStage
 
     private function notifyProductionCompleted(ProductionJob $job): void
     {
-        $job->loadMissing(['order.creator', 'order.assignedManager']);
+        $order = $job->order()->withoutGlobalScopes()->with([
+            'creator',
+            'assignedManager',
+            'assignedReceptionist',
+        ])->first();
 
         $recipients = collect([
-            $job->order?->creator,
-            $job->order?->assignedManager,
+            $order?->assignedReceptionist,
+            $order?->creator,
+            $order?->assignedManager,
         ])->filter()->unique('id');
 
         foreach ($recipients as $recipient) {
-            $recipient->notify(new ProductionCompletedNotification($job));
+            try {
+                $recipient->notify(new ProductionCompletedNotification($job));
+            } catch (\Throwable) {
+                // Stage advance already saved.
+            }
         }
     }
 }

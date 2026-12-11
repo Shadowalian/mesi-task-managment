@@ -1,5 +1,4 @@
 import { NavLink } from "react-router-dom";
-import { Printer } from "lucide-react";
 import { NAV_SECTIONS } from "@/config/nav-config";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { userHasPermission } from "@/lib/auth/permissions";
@@ -9,14 +8,20 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { user } = useAuth();
 
   return (
-    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <div className="flex items-center gap-2 px-6 py-6">
-        <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-          <Printer className="size-5" />
-        </div>
+    <div className="candy-nav flex h-full flex-col text-sidebar-foreground">
+      <div className="flex items-center gap-3 px-5 py-5">
+        <img
+          src="/mesi-logo.png"
+          alt="MESI"
+          className="size-12 shrink-0 rounded-xl object-cover shadow-md shadow-black/30"
+        />
         <div>
-          <p className="font-display text-lg font-semibold leading-tight text-sidebar-foreground">PrintHouse</p>
-          <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Print shop helper</p>
+          <p className="font-display text-lg font-semibold leading-tight text-black dark:text-primary">
+            MESI
+          </p>
+          <p className="text-[11px] uppercase tracking-wider text-black/60 dark:text-primary/70">
+            Print shop helper
+          </p>
         </div>
       </div>
 
@@ -34,7 +39,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           return (
             <div key={idx}>
               {section.title && (
-                <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-black/50 dark:text-primary/55">
                   {section.title}
                 </p>
               )}
@@ -47,10 +52,10 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                     onClick={onNavigate}
                     className={({ isActive }) =>
                       cn(
-                        "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                        "group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all",
                         isActive
-                          ? "bg-secondary text-primary"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                          ? "bg-black text-primary shadow-md shadow-black/25"
+                          : "text-black/75 hover:bg-black/10 hover:text-black dark:text-primary/75 dark:hover:bg-primary/15 dark:hover:text-primary"
                       )
                     }
                   >
@@ -58,7 +63,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                       <>
                         <span
                           className={cn(
-                            "h-4 w-0.5 rounded-full bg-primary transition-opacity",
+                            "h-4 w-0.5 rounded-full bg-black transition-opacity dark:bg-primary",
                             isActive ? "opacity-100" : "opacity-0"
                           )}
                         />
@@ -74,7 +79,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         })}
       </nav>
 
-      <div className="border-t border-sidebar-border px-4 py-4 text-[11px] text-muted-foreground">
+      <div className="border-t border-black/20 px-4 py-4 text-[11px] text-black/55 dark:border-primary/25 dark:text-primary/60">
         Simple tools for your print shop
       </div>
     </div>

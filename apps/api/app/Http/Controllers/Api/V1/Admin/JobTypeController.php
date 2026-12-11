@@ -20,7 +20,7 @@ class JobTypeController extends Controller
             ->when($request->boolean('with_products'), fn ($q) => $q->with(['products' => fn ($p) => $p->orderBy('name')]))
             ->when($request->boolean('active_only'), fn ($q) => $q->where('is_active', true))
             ->when($request->string('search')->toString(), fn ($q, $search) => $q->where(function ($query) use ($search) {
-                $query->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%");
+                $query->whereLike('name', "%{$search}%")->orWhereLike('code', "%{$search}%");
             }))
             ->orderBy('name')
             ->paginate($request->integer('per_page', 50));

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Sales;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\CustomerResource;
+use App\Models\Branch;
 use App\Models\Customer;
 use App\Support\BranchContext;
 use Illuminate\Http\Request;
@@ -18,9 +19,9 @@ class CustomerController extends Controller
             ->with(['branch', 'creator'])
             ->when($request->filled('branch_id'), fn ($q) => $q->where('branch_id', $request->integer('branch_id')))
             ->when($request->string('search')->toString(), fn ($q, $search) => $q->where(function ($query) use ($search) {
-                $query->where('name', 'like', "%{$search}%")
-                    ->orWhere('code', 'like', "%{$search}%")
-                    ->orWhere('phone', 'like', "%{$search}%");
+                $query->whereLike('name', "%{$search}%")
+                    ->orWhereLike('code', "%{$search}%")
+                    ->orWhereLike('phone', "%{$search}%");
             }))
             ->when($request->boolean('active_only'), fn ($q) => $q->where('is_active', true))
             ->orderBy('name')
@@ -46,7 +47,13 @@ class CustomerController extends Controller
             'is_active' => ['sometimes', 'boolean'],
         ]);
 
-        $data['branch_id'] ??= $branchContext->resolve($request->user()->branch_id);
+        $preferredBranchId = isset($data['branch_id'])
+            ? (int) $data['branch_id']
+            : $branchContext->resolve(
+                $request->user()->branch_id !== null ? (int) $request->user()->branch_id : null
+            );
+
+        $data['branch_id'] = Branch::resolveForCreate($preferredBranchId)->id;
         $data['created_by'] = $request->user()->id;
 
         $customer = Customer::query()->create($data);

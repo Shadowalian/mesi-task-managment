@@ -145,17 +145,26 @@ class UploadDesignVersion
         }
     }
 
-    private function notifyReviewers(DesignRequest $designRequest, DesignVersion $version): void
+    public function notifyReviewers(DesignRequest $designRequest, DesignVersion $version): void
     {
-        $designRequest->loadMissing(['order.creator', 'order.assignedManager', 'assignedDesigner']);
+        $order = $designRequest->order()->withoutGlobalScopes()->with([
+            'creator',
+            'assignedManager',
+            'assignedReceptionist',
+        ])->first();
 
         $recipients = collect([
-            $designRequest->order?->creator,
-            $designRequest->order?->assignedManager,
+            $order?->assignedReceptionist,
+            $order?->creator,
+            $order?->assignedManager,
         ])->filter()->unique('id');
 
         foreach ($recipients as $recipient) {
-            $recipient->notify(new DesignVersionUploadedNotification($version));
+            try {
+                $recipient->notify(new DesignVersionUploadedNotification($version));
+            } catch (\Throwable) {
+                // Never fail the upload because a notification could not be stored.
+            }
         }
     }
 }

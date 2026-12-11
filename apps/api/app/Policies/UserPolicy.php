@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\RoleName;
 use App\Models\User;
 
 class UserPolicy
@@ -28,6 +29,14 @@ class UserPolicy
 
     public function delete(User $user, User $model): bool
     {
-        return ! $user->is($model) && $user->can('users.manage');
+        if ($user->is($model) || ! $user->can('users.manage')) {
+            return false;
+        }
+
+        // Managers (and super admins) cannot be deleted from the team.
+        return ! $model->hasAnyRole([
+            RoleName::Manager->value,
+            RoleName::SuperAdmin->value,
+        ]);
     }
 }

@@ -71,7 +71,6 @@ export const ROLE_PERMISSIONS: Record<RoleName, Permission[]> = {
     "activity.view",
   ],
   branch_receptionist: [
-    "branches.view",
     "customers.view",
     "customers.manage",
     "orders.manage",

@@ -20,6 +20,7 @@ class BranchSeeder extends Seeder
                 'city' => 'Metro City',
                 'timezone' => 'America/New_York',
                 'is_active' => true,
+                'is_central' => true,
             ],
         );
 

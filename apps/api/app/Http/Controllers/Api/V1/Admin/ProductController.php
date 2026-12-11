@@ -17,7 +17,7 @@ class ProductController extends Controller
         $products = Product::query()
             ->with('jobType')
             ->when($request->string('search')->toString(), fn ($q, $search) => $q->where(function ($query) use ($search) {
-                $query->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%");
+                $query->whereLike('name', "%{$search}%")->orWhereLike('code', "%{$search}%");
             }))
             ->when($request->filled('category'), fn ($q) => $q->where('category', $request->string('category')->toString()))
             ->when($request->filled('job_type_id'), fn ($q) => $q->where('job_type_id', $request->integer('job_type_id')))

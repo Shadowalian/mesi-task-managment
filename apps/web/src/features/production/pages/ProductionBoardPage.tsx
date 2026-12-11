@@ -47,9 +47,21 @@ export function ProductionBoardPage() {
                 <p className="text-sm font-semibold">{job.number}</p>
                 <p className="text-xs text-muted-foreground">{job.order?.number} · {job.order?.customer?.name}</p>
                 <p className="text-xs">{ORDER_PRIORITY_LABELS[job.priority]} · {job.qty_done}/{job.qty_planned}</p>
-                <Button size="sm" variant="outline" className="h-7 w-full text-xs" onClick={(e) => { e.stopPropagation(); advance.mutate(job.id); }}>
-                  Advance
-                </Button>
+                {job.current_stage !== "returned_to_branch" ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 w-full text-xs"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      advance.mutate(job.id);
+                    }}
+                  >
+                    {job.current_stage === "packaging" || job.current_stage === "completed"
+                      ? "Finish & return"
+                      : "Advance"}
+                  </Button>
+                ) : null}
               </CardContent>
             </Card>
           )}

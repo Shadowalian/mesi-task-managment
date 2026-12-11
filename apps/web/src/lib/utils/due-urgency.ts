@@ -47,6 +47,8 @@ export function dueUrgencyTone(urgency: DueUrgency | null): StatusBadgeTone {
 
 export function dueUrgencyLabel(
   dueDate: string | null | undefined,
+  // Kept for call-site compatibility; the label wording doesn't depend on thresholds.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   thresholds: DueUrgencyThresholds = DEFAULT_DUE_THRESHOLDS,
   now = new Date()
 ): string {

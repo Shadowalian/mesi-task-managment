@@ -21,8 +21,17 @@ class DesignRequestPolicy
             return true;
         }
 
-        return ($user->can('design_requests.view') || $user->can('design_requests.manage'))
-            && $this->sameBranch($user, $designRequest);
+        if (! $user->can('design_requests.view') && ! $user->can('design_requests.manage')) {
+            return false;
+        }
+
+        $order = $designRequest->order()->withoutGlobalScopes()->first();
+
+        if ($user->can('branches.view_all')) {
+            return true;
+        }
+
+        return $this->canRunOrderDesk($user, $order);
     }
 
     public function create(User $user): bool
@@ -32,12 +41,27 @@ class DesignRequestPolicy
 
     public function assign(User $user, DesignRequest $designRequest): bool
     {
-        return $user->can('design_requests.manage') && $this->sameBranch($user, $designRequest);
+        if (! $user->can('design_requests.manage')) {
+            return false;
+        }
+
+        $order = $designRequest->order()->withoutGlobalScopes()->first();
+
+        return $this->canRunOrderDesk($user, $order);
     }
 
     public function update(User $user, DesignRequest $designRequest): bool
     {
-        return (int) $designRequest->assigned_designer_id === (int) $user->id
-            || ($user->can('design_requests.manage') && $this->sameBranch($user, $designRequest));
+        if ((int) $designRequest->assigned_designer_id === (int) $user->id) {
+            return true;
+        }
+
+        if (! $user->can('design_requests.manage')) {
+            return false;
+        }
+
+        $order = $designRequest->order()->withoutGlobalScopes()->first();
+
+        return $this->canRunOrderDesk($user, $order);
     }
 }

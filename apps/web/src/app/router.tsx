@@ -1,44 +1,53 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { AuthLayout } from "@/layouts/AuthLayout";
 import { AppLayout } from "@/layouts/AppLayout";
 import { RequireAuth } from "@/routes/RequireAuth";
+import { RequireRole } from "@/routes/RequireRole";
+import { RouteError } from "@/routes/RouteError";
 import { LoginPage } from "@/features/auth/pages/LoginPage";
 import { DashboardSkeleton } from "@/components/feedback/DashboardSkeleton";
 import { TableSkeleton } from "@/components/feedback/TableSkeleton";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { lazyWithRetry } from "@/lib/lazyWithRetry";
 
-const DashboardPage = lazy(() =>
+const DashboardPage = lazyWithRetry(() =>
   import("@/features/dashboard/pages/DashboardPage").then((m) => ({ default: m.DashboardPage }))
 );
-const OrdersListPage = lazy(() =>
+const MyWorkPage = lazyWithRetry(() =>
+  import("@/features/my-work/pages/MyWorkPage").then((m) => ({ default: m.MyWorkPage }))
+);
+const OrdersListPage = lazyWithRetry(() =>
   import("@/features/orders/pages/OrdersListPage").then((m) => ({ default: m.OrdersListPage }))
 );
-const OrderDetailPage = lazy(() =>
+const OrderDetailPage = lazyWithRetry(() =>
   import("@/features/orders/pages/OrderDetailPage").then((m) => ({ default: m.OrderDetailPage }))
 );
-const OrderCreatePage = lazy(() =>
+const OrderCreatePage = lazyWithRetry(() =>
   import("@/features/orders/pages/OrderCreatePage").then((m) => ({ default: m.OrderCreatePage }))
 );
-const DesignReviewPage = lazy(() =>
+const DesignQueuePage = lazyWithRetry(() =>
+  import("@/features/designs/pages/DesignQueuePage").then((m) => ({ default: m.DesignQueuePage }))
+);
+const DesignReviewPage = lazyWithRetry(() =>
   import("@/features/designs/pages/DesignReviewPage").then((m) => ({ default: m.DesignReviewPage }))
 );
-const ProductionJobDetailPage = lazy(() =>
+const ProductionJobDetailPage = lazyWithRetry(() =>
   import("@/features/production/pages/ProductionJobDetailPage").then((m) => ({ default: m.ProductionJobDetailPage }))
 );
-const BranchesListPage = lazy(() =>
+const BranchesListPage = lazyWithRetry(() =>
   import("@/features/branches/pages/BranchesListPage").then((m) => ({ default: m.BranchesListPage }))
 );
-const JobTypesPage = lazy(() =>
+const JobTypesPage = lazyWithRetry(() =>
   import("@/features/job-types/pages/JobTypesPage").then((m) => ({ default: m.JobTypesPage }))
 );
-const UsersListPage = lazy(() =>
+const UsersListPage = lazyWithRetry(() =>
   import("@/features/users/pages/UsersListPage").then((m) => ({ default: m.UsersListPage }))
 );
-const SettingsPage = lazy(() =>
+const SettingsPage = lazyWithRetry(() =>
   import("@/features/settings/pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
 );
-const NotificationsPage = lazy(() =>
+const NotificationsPage = lazyWithRetry(() =>
   import("@/features/notifications/pages/NotificationsPage").then((m) => ({ default: m.NotificationsPage }))
 );
 
@@ -62,14 +71,17 @@ export const router = createBrowserRouter([
   {
     path: "/login",
     element: <AuthLayout />,
+    errorElement: <RouteError />,
     children: [{ index: true, element: <LoginPage /> }],
   },
   {
     path: "/",
     element: <RequireAuth />,
+    errorElement: <RouteError />,
     children: [
       {
         element: <AppLayout />,
+        errorElement: <RouteError />,
         children: [
           { index: true, element: <Navigate to="/dashboard" replace /> },
           {
@@ -77,6 +89,14 @@ export const router = createBrowserRouter([
             element: (
               <Suspense fallback={<DashboardFallback />}>
                 <DashboardPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: "my-work",
+            element: (
+              <Suspense fallback={<PageFallback />}>
+                <MyWorkPage />
               </Suspense>
             ),
           },
@@ -110,7 +130,11 @@ export const router = createBrowserRouter([
           },
           {
             path: "designs",
-            element: <Navigate to="/orders?tab=board" replace />,
+            element: (
+              <Suspense fallback={<PageFallback />}>
+                <DesignQueuePage />
+              </Suspense>
+            ),
           },
           {
             path: "designs/:id",
@@ -146,19 +170,31 @@ export const router = createBrowserRouter([
           },
           {
             path: "branches",
-            element: (
-              <Suspense fallback={<PageFallback />}>
-                <BranchesListPage />
-              </Suspense>
-            ),
+            element: <RequireRole roles={["super_admin", "manager"]} />,
+            children: [
+              {
+                index: true,
+                element: (
+                  <Suspense fallback={<PageFallback />}>
+                    <BranchesListPage />
+                  </Suspense>
+                ),
+              },
+            ],
           },
           {
             path: "job-types",
-            element: (
-              <Suspense fallback={<PageFallback />}>
-                <JobTypesPage />
-              </Suspense>
-            ),
+            element: <RequireRole roles={["super_admin", "manager"]} />,
+            children: [
+              {
+                index: true,
+                element: (
+                  <Suspense fallback={<PageFallback />}>
+                    <JobTypesPage />
+                  </Suspense>
+                ),
+              },
+            ],
           },
           {
             path: "users",

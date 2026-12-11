@@ -36,10 +36,10 @@ export async function uploadDesignVersion(
   if (options?.change_note) form.append("change_note", options.change_note);
   // Laravel boolean rules accept "1"/"0", not the string "true"
   form.append("submit", (options?.submit ?? true) ? "1" : "0");
+  // Do not set Content-Type manually — the browser must add the multipart boundary.
   const { data } = await apiClient.post<{ data: DesignVersion } | DesignVersion>(
     `/design-requests/${designRequestId}/versions`,
-    form,
-    { headers: { "Content-Type": "multipart/form-data" } }
+    form
   );
   return unwrapResource(data);
 }
@@ -60,3 +60,5 @@ export async function fetchRevisionComments(versionId: number) {
   const { data } = await apiClient.get<{ data: RevisionComment[] } | RevisionComment[]>(`/design-versions/${versionId}/comments`);
   return Array.isArray(data) ? data : data.data ?? [];
 }
+
+export { openDesignVersion } from "@/features/orders/attachments-api";

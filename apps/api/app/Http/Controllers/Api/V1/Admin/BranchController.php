@@ -18,7 +18,7 @@ class BranchController extends Controller
             ->with('manager')
             ->when($request->boolean('with_trashed'), fn ($q) => $q->withTrashed())
             ->when($request->string('search')->toString(), fn ($q, $search) => $q->where(function ($query) use ($search) {
-                $query->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%");
+                $query->whereLike('name', "%{$search}%")->orWhereLike('code', "%{$search}%");
             }))
             ->orderBy('name')
             ->paginate($request->integer('per_page', 20));
@@ -70,6 +70,11 @@ class BranchController extends Controller
             'manager_user_id' => ['nullable', 'exists:users,id'],
         ]);
 
+        // Keep the central branch code stable.
+        if ($branch->isCentral()) {
+            unset($data['code'], $data['is_central']);
+        }
+
         $branch->update($data);
 
         return BranchResource::make($branch->load('manager'));
@@ -78,6 +83,12 @@ class BranchController extends Controller
     public function destroy(Branch $branch)
     {
         $this->authorize('delete', $branch);
+
+        if ($branch->isCentral()) {
+            return response()->json([
+                'message' => 'The central branch cannot be deleted.',
+            ], 403);
+        }
 
         // Free the unique code so a new location can reuse it after soft-delete.
         $suffix = '__d'.$branch->id;

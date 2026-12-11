@@ -81,9 +81,13 @@ class RequestRevision
                 causer: $reviewer,
             );
 
-            $designRequest->assignedDesigner?->notify(
-                new RevisionRequestedNotification($designVersion, $comment),
-            );
+            try {
+                $designRequest->assignedDesigner?->notify(
+                    new RevisionRequestedNotification($designVersion, $comment),
+                );
+            } catch (\Throwable) {
+                // Revision already saved.
+            }
 
             return $revisionComment;
         });

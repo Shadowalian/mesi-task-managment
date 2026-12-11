@@ -22,7 +22,7 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
   const primaryRole = user?.roles?.[0];
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/90 px-4 sm:px-6">
+    <header className="candy-topbar sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-black/15 px-4 sm:px-6">
       <button
         onClick={onMenuClick}
         className="flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"

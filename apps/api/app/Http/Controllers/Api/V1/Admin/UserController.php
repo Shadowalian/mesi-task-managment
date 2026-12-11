@@ -17,7 +17,7 @@ class UserController extends Controller
         $users = User::query()
             ->with(['branch', 'branches', 'roles'])
             ->when($request->string('search')->toString(), fn ($q, $search) => $q->where(function ($query) use ($search) {
-                $query->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%");
+                $query->whereLike('name', "%{$search}%")->orWhereLike('email', "%{$search}%");
             }))
             ->when($request->filled('branch_id'), function ($q) use ($request) {
                 $branchId = $request->integer('branch_id');
@@ -155,6 +155,12 @@ class UserController extends Controller
         $data = $request->validate([
             'is_active' => ['required', 'boolean'],
         ]);
+
+        if ($data['is_active'] === false && $user->hasAnyRole(['manager', 'super_admin'])) {
+            return response()->json([
+                'message' => 'The manager account cannot be deactivated.',
+            ], 422);
+        }
 
         $user->update(['is_active' => $data['is_active']]);
 

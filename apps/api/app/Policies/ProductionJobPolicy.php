@@ -30,7 +30,7 @@ class ProductionJobPolicy
             return false;
         }
 
-        return $this->sameBranch($user, $productionJob);
+        return $this->canRunOrderDesk($user, $productionJob->order()->withoutGlobalScopes()->first());
     }
 
     public function update(User $user, ProductionJob $productionJob): bool
@@ -47,14 +47,9 @@ class ProductionJobPolicy
             return (int) $productionJob->assigned_to === (int) $user->id;
         }
 
-        if ($this->sameBranch($user, $productionJob)) {
-            return true;
-        }
-
-        // Office receptionist/manager can assign workshop staff on jobs for their office orders.
         $order = $productionJob->order()->withoutGlobalScopes()->first();
 
-        return $order !== null && $this->sameBranch($user, $order);
+        return $this->canRunOrderDesk($user, $order);
     }
 
     public function advance(User $user, ProductionJob $productionJob): bool
@@ -71,6 +66,6 @@ class ProductionJobPolicy
             return false;
         }
 
-        return $this->sameBranch($user, $productionJob);
+        return $this->canRunOrderDesk($user, $productionJob->order()->withoutGlobalScopes()->first());
     }
 }

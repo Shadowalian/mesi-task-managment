@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Production;
 
 use App\Actions\Production\AdvanceStage;
 use App\Enums\ProductionStage;
+use App\Exceptions\InvalidStateTransition;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProductionJobResource;
 use App\Models\ProductionJob;
@@ -25,20 +26,32 @@ class ProductionStageController extends Controller
             'notes' => ['nullable', 'string'],
         ]);
 
-        $toStage = isset($data['to_stage'])
-            ? ProductionStage::from($data['to_stage'])
-            : $this->resolveNextStage($productionJob, $stageMachine);
+        try {
+            $toStage = isset($data['to_stage'])
+                ? ProductionStage::from($data['to_stage'])
+                : $this->resolveNextStage($productionJob, $stageMachine);
+        } catch (\ValueError $e) {
+            throw ValidationException::withMessages([
+                'to_stage' => 'That workshop stage is not valid.',
+            ]);
+        }
 
-        $job = $advanceStage->execute(
-            job: $productionJob,
-            toStage: $toStage,
-            operator: $request->user(),
-            machineId: $data['machine_id'] ?? null,
-            qtyOk: (float) ($data['qty_ok'] ?? 0),
-            qtyRejected: (float) ($data['qty_rejected'] ?? 0),
-            notes: $data['notes'] ?? null,
-            type: 'advance',
-        );
+        try {
+            $job = $advanceStage->execute(
+                job: $productionJob,
+                toStage: $toStage,
+                operator: $request->user(),
+                machineId: $data['machine_id'] ?? null,
+                qtyOk: (float) ($data['qty_ok'] ?? 0),
+                qtyRejected: (float) ($data['qty_rejected'] ?? 0),
+                notes: $data['notes'] ?? null,
+                type: 'advance',
+            );
+        } catch (InvalidStateTransition $e) {
+            throw ValidationException::withMessages([
+                'to_stage' => $e->getMessage() ?: 'Cannot move this workshop job forward.',
+            ]);
+        }
 
         return ProductionJobResource::make($job->load(['machine', 'stageEvents']));
     }
@@ -49,7 +62,17 @@ class ProductionStageController extends Controller
             return ProductionStage::ReturnedToBranch;
         }
 
+        if ($job->current_stage === ProductionStage::ReturnedToBranch) {
+            throw ValidationException::withMessages([
+                'to_stage' => 'This job is already finished and returned to the branch.',
+            ]);
+        }
+
         $route = $stageMachine->normalizeRoute($job->stage_route ?? []);
+        if ($route === []) {
+            $route = $stageMachine->normalizeRoute([]);
+        }
+
         $current = $job->current_stage;
         $index = array_search($current, $route, true);
 
@@ -57,8 +80,16 @@ class ProductionStageController extends Controller
             return $route[$index + 1];
         }
 
+        // End of route (or packaging without Completed in route) → finish & return.
+        if (
+            $current === ProductionStage::Packaging
+            || ($index !== false && $index === count($route) - 1)
+        ) {
+            return ProductionStage::Completed;
+        }
+
         throw ValidationException::withMessages([
-            'to_stage' => 'No next production stage is available for this job.',
+            'to_stage' => 'No next workshop stage is available for this job.',
         ]);
     }
 

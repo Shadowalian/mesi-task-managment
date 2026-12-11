@@ -11,6 +11,10 @@ export interface CreateOrderPayload {
   notes?: string;
   currency?: string;
   due_date?: string;
+  promised_at?: string;
+  assigned_receptionist_id?: number | null;
+  advance_amount?: number;
+  quoted_total?: number;
   items: Array<{
     product_id: number;
     description?: string;
@@ -38,6 +42,23 @@ export async function createOrder(payload: CreateOrderPayload) {
   return unwrapResource(data);
 }
 
+export async function updateOrder(
+  id: number | string,
+  payload: {
+    assigned_receptionist_id?: number | null;
+    priority?: string;
+    due_date?: string | null;
+    notes?: string | null;
+  }
+) {
+  const { data } = await apiClient.put<{ data: Order } | Order>(`/orders/${id}`, payload);
+  return unwrapResource(data);
+}
+
+export async function assignOrderReceptionist(id: number | string, receptionistId: number | null) {
+  return updateOrder(id, { assigned_receptionist_id: receptionistId });
+}
+
 export async function submitOrder(id: number) {
   const { data } = await apiClient.post<{ data: Order } | Order>(`/orders/${id}/submit`);
   return unwrapResource(data);
@@ -50,6 +71,14 @@ export async function confirmOrder(id: number) {
 
 export async function startOrder(id: number, reason?: string) {
   const { data } = await apiClient.post<{ data: Order } | Order>(`/orders/${id}/start`, { reason });
+  return unwrapResource(data);
+}
+
+export async function recordOrderAdvance(
+  id: number | string,
+  payload: { amount: number; notes?: string }
+) {
+  const { data } = await apiClient.post<{ data: Order } | Order>(`/orders/${id}/advance-payment`, payload);
   return unwrapResource(data);
 }
 

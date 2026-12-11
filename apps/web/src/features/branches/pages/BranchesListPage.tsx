@@ -45,7 +45,6 @@ type BranchFormState = {
   name: string;
   type: BranchTypeValue;
   city: string;
-  address: string;
   phone: string;
   is_active: boolean;
 };
@@ -55,10 +54,14 @@ const emptyForm = (): BranchFormState => ({
   name: "",
   type: BranchType.Office,
   city: "",
-  address: "",
   phone: "",
   is_active: true,
 });
+
+function isCentralBranch(branch: Branch) {
+  if (branch.is_central) return true;
+  return branch.code?.toUpperCase() === "HO" || branch.name?.trim().toLowerCase() === "head office";
+}
 
 function formFromBranch(branch: Branch): BranchFormState {
   return {
@@ -66,7 +69,6 @@ function formFromBranch(branch: Branch): BranchFormState {
     name: branch.name,
     type: branch.type,
     city: branch.city ?? "",
-    address: branch.address ?? "",
     phone: branch.phone ?? "",
     is_active: branch.is_active,
   };
@@ -105,7 +107,6 @@ export function BranchesListPage() {
         name: form.name.trim(),
         type: form.type,
         city: form.city.trim() || null,
-        address: form.address.trim() || null,
         phone: form.phone.trim() || null,
         is_active: form.is_active,
         timezone: "UTC",
@@ -181,36 +182,48 @@ export function BranchesListPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.data.map((b) => (
-                <TableRow key={b.id}>
-                  <TableCell className="font-medium">{b.code}</TableCell>
-                  <TableCell>{b.name}</TableCell>
-                  <TableCell>{TYPE_LABELS[b.type] ?? b.type}</TableCell>
-                  <TableCell>{b.city ?? "—"}</TableCell>
-                  <TableCell>
-                    <Badge variant={b.is_active ? "success" : "muted"}>
-                      {b.is_active ? "Active" : "Inactive"}
-                    </Badge>
-                  </TableCell>
-                  {canManage ? (
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button size="icon" variant="ghost" onClick={() => openEdit(b)} aria-label="Edit location">
-                          <Pencil className="size-4" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => setDeleteTarget(b)}
-                          aria-label="Delete location"
-                        >
-                          <Trash2 className="size-4 text-destructive" />
-                        </Button>
-                      </div>
+              {data.data.map((b) => {
+                const central = isCentralBranch(b);
+                return (
+                  <TableRow key={b.id}>
+                    <TableCell className="font-medium">
+                      {b.code}
+                      {central ? (
+                        <Badge variant="outline" className="ml-2">
+                          Central
+                        </Badge>
+                      ) : null}
                     </TableCell>
-                  ) : null}
-                </TableRow>
-              ))}
+                    <TableCell>{b.name}</TableCell>
+                    <TableCell>{TYPE_LABELS[b.type] ?? b.type}</TableCell>
+                    <TableCell>{b.city ?? "—"}</TableCell>
+                    <TableCell>
+                      <Badge variant={b.is_active ? "success" : "muted"}>
+                        {b.is_active ? "Active" : "Inactive"}
+                      </Badge>
+                    </TableCell>
+                    {canManage ? (
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-1">
+                          <Button size="icon" variant="ghost" onClick={() => openEdit(b)} aria-label="Edit location">
+                            <Pencil className="size-4" />
+                          </Button>
+                          {!central ? (
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => setDeleteTarget(b)}
+                              aria-label="Delete location"
+                            >
+                              <Trash2 className="size-4 text-destructive" />
+                            </Button>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
@@ -271,15 +284,6 @@ export function BranchesListPage() {
                   <option value={BranchType.Workshop}>Workshop</option>
                 </select>
               </div>
-              <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="branch-address">Address</Label>
-                <Input
-                  id="branch-address"
-                  value={form.address}
-                  onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
-                  placeholder="Street address"
-                />
-              </div>
               <div className="space-y-2">
                 <Label htmlFor="branch-phone">Phone</Label>
                 <Input
@@ -295,9 +299,13 @@ export function BranchesListPage() {
                   id="branch-code"
                   maxLength={20}
                   value={form.code}
+                  disabled={!!editing && isCentralBranch(editing)}
                   onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
                   placeholder="Auto if blank"
                 />
+                {editing && isCentralBranch(editing) ? (
+                  <p className="text-xs text-muted-foreground">Central branch code cannot be changed.</p>
+                ) : null}
               </div>
             </div>
             {editing ? (
@@ -335,7 +343,14 @@ export function BranchesListPage() {
         confirmLabel="Delete"
         destructive
         isLoading={deleteMutation.isPending}
-        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}
+        onConfirm={() => {
+          if (!deleteTarget || isCentralBranch(deleteTarget)) {
+            toast.error("The central branch cannot be deleted.");
+            setDeleteTarget(null);
+            return;
+          }
+          deleteMutation.mutate(deleteTarget.id);
+        }}
       />
     </PageContainer>
   );

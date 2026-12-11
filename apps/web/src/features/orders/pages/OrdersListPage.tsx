@@ -63,7 +63,7 @@ export function OrdersListPage() {
     <PageContainer className={tab === "calendar" ? "max-w-6xl" : "max-w-none"}>
       <PageHeader
         title="Jobs"
-        description="Calendar, board, and workshop — one place for every job."
+        description="Schedule by start and finish time, plus board and workshop views."
         actions={
           canCreate ? (
             <Link to="/orders/new">
@@ -132,6 +132,11 @@ function BoardJobsTab() {
         renderCard={(order) => {
           const designer = order.design_requests?.[0]?.assigned_designer?.name;
           const workshop = order.production_jobs?.[0]?.assignee?.name;
+          const receptionist = order.assigned_receptionist?.name;
+          const needsWorkshopPerson =
+            !!order.production_jobs?.[0] &&
+            !order.production_jobs[0].assigned_to &&
+            ["design_approved", "waiting_production", "printing"].includes(order.status);
           return (
             <Card className={cn("shadow-sm", dueUrgencyBorderClass(order.due_date, thresholds))}>
               <CardContent className="space-y-2 p-3">
@@ -144,8 +149,15 @@ function BoardJobsTab() {
                 </div>
                 <p className="text-xs text-muted-foreground">{order.customer?.name}</p>
                 <DueUrgencyBadge dueDate={order.due_date} showDate={false} />
+                {receptionist ? (
+                  <p className="text-xs text-muted-foreground">Follow-up: {receptionist}</p>
+                ) : null}
                 {designer ? <p className="text-xs text-muted-foreground">Designer: {designer}</p> : null}
-                {workshop ? <p className="text-xs text-muted-foreground">Workshop: {workshop}</p> : null}
+                {needsWorkshopPerson ? (
+                  <p className="text-xs font-medium text-foreground">Needs workshop person</p>
+                ) : workshop ? (
+                  <p className="text-xs text-muted-foreground">Workshop: {workshop}</p>
+                ) : null}
               </CardContent>
             </Card>
           );
@@ -156,6 +168,8 @@ function BoardJobsTab() {
 }
 
 function WorkshopJobsTab() {
+  const { user } = useAuth();
+  const isManagerView = userHasAnyRole(user, ["super_admin", "manager"]);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const thresholds = useDueThresholds();
@@ -186,8 +200,12 @@ function WorkshopJobsTab() {
   if (totalJobs === 0) {
     return (
       <EmptyState
-        title="Nothing assigned to you yet"
-        description="When a receptionist sends a job to you, it will show up here."
+        title={isManagerView ? "No workshop jobs yet" : "Nothing assigned to you yet"}
+        description={
+          isManagerView
+            ? "Jobs appear here after design is approved and a production job is created."
+            : "When a receptionist sends a job to you, it will show up here."
+        }
       />
     );
   }
@@ -195,7 +213,9 @@ function WorkshopJobsTab() {
   return (
     <>
       <p className="mb-4 text-sm text-muted-foreground">
-        Only jobs assigned to you. Advance until work returns to the branch.
+        {isManagerView
+          ? "All workshop jobs. Unassigned ones still need a receptionist to pick a workshop person."
+          : "Only jobs assigned to you. Advance until work returns to the branch."}
       </p>
       <KanbanBoard<ProductionJob>
         columns={columns}
@@ -211,7 +231,7 @@ function WorkshopJobsTab() {
               <p className="text-xs">
                 {ORDER_PRIORITY_LABELS[job.priority]} · {job.qty_done}/{job.qty_planned}
               </p>
-              {job.current_stage !== "returned_to_branch" && job.status !== "completed" ? (
+              {job.current_stage !== "returned_to_branch" ? (
                 <Button
                   size="sm"
                   variant="outline"
@@ -221,7 +241,9 @@ function WorkshopJobsTab() {
                     advance.mutate(job.id);
                   }}
                 >
-                  Advance
+                  {job.current_stage === "packaging" || job.current_stage === "completed"
+                    ? "Finish & return"
+                    : "Advance"}
                 </Button>
               ) : null}
             </CardContent>

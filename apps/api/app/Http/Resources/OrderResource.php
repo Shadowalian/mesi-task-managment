@@ -20,12 +20,27 @@ class OrderResource extends JsonResource
             'creator' => UserResource::make($this->whenLoaded('creator')),
             'assigned_manager_id' => $this->assigned_manager_id,
             'assigned_manager' => UserResource::make($this->whenLoaded('assignedManager')),
+            'assigned_receptionist_id' => $this->assigned_receptionist_id,
+            'assigned_receptionist' => UserResource::make($this->whenLoaded('assignedReceptionist')),
             'status' => $this->status?->value,
             'status_label' => $this->status?->label(),
             'held_from_status' => $this->held_from_status?->value,
             'priority' => $this->priority?->value,
             'priority_label' => $this->priority?->label(),
             'source' => $this->source,
+            // Money is front-desk business only. Designers and workshop staff
+            // (no orders.manage) never receive prices, advances or balances.
+            'can_see_money' => $this->canSeeMoney($request),
+            'currency' => $this->when($this->canSeeMoney($request), fn () => $this->currency),
+            'subtotal' => $this->when($this->canSeeMoney($request), fn () => (float) $this->subtotal),
+            'discount' => $this->when($this->canSeeMoney($request), fn () => (float) $this->discount),
+            'tax' => $this->when($this->canSeeMoney($request), fn () => (float) $this->tax),
+            'total' => $this->when($this->canSeeMoney($request), fn () => (float) $this->total),
+            'paid_amount' => $this->when($this->canSeeMoney($request), fn () => (float) $this->paid_amount),
+            'balance_due' => $this->when(
+                $this->canSeeMoney($request),
+                fn () => round(max(0, (float) $this->total - (float) $this->paid_amount), 2),
+            ),
             'due_date' => $this->due_date,
             'promised_at' => $this->promised_at,
             'notes' => $this->notes,
@@ -44,5 +59,10 @@ class OrderResource extends JsonResource
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];
+    }
+
+    private function canSeeMoney(Request $request): bool
+    {
+        return (bool) $request->user()?->can('orders.manage');
     }
 }

@@ -1,37 +1,38 @@
 import { Outlet } from "react-router-dom";
-import { Printer } from "lucide-react";
 
 export function AuthLayout() {
   return (
-    <div className="relative flex min-h-screen flex-col bg-background lg:flex-row">
-      <div className="relative hidden flex-1 flex-col justify-between overflow-hidden bg-gradient-to-br from-primary via-primary to-[hsl(168_40%_28%)] p-10 text-primary-foreground lg:flex">
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="flex size-11 items-center justify-center rounded-xl bg-white/15 backdrop-blur-sm">
-            <Printer className="size-6" />
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-[hsl(48_100%_55%)] via-[hsl(48_100%_48%)] to-black px-4 py-10 sm:px-8">
+      <div className="pointer-events-none absolute -left-24 -top-24 size-[28rem] rounded-full bg-white/20 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-32 -right-16 size-[26rem] rounded-full bg-black/35 blur-3xl" />
+      <div className="pointer-events-none absolute bottom-1/4 left-1/3 size-64 rounded-full bg-[hsl(48_100%_70%/0.35)] blur-3xl" />
+
+      <div className="relative z-10 grid w-full max-w-5xl items-center gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
+        <div className="hidden flex-col items-start text-black lg:flex">
+          <div className="mb-8 flex items-center gap-3">
+            <img src="/mesi-logo.png" alt="MESI" className="size-14 rounded-2xl object-cover shadow-lg shadow-black/25" />
+            <div>
+              <p className="font-display text-3xl font-semibold tracking-tight">MESI</p>
+              <p className="text-sm text-black/65">Printing Press, Advertising & Packaging</p>
+            </div>
           </div>
-          <div>
-            <p className="font-display text-2xl font-semibold">PrintHouse</p>
-            <p className="text-sm text-primary-foreground/70">For your print shop team</p>
-          </div>
-        </div>
-        <div className="relative z-10 max-w-md space-y-4">
-          <h2 className="font-display text-3xl font-semibold leading-tight">
+          <img
+            src="/mesi-logo.png"
+            alt=""
+            className="mb-8 max-h-[min(340px,42vh)] w-auto max-w-[90%] drop-shadow-2xl"
+          />
+          <h2 className="font-display max-w-md text-3xl font-semibold leading-tight">
             Take the job. Send to design. Print. Give to the customer.
           </h2>
-          <p className="text-primary-foreground/75">
+          <p className="mt-3 max-w-md text-black/70">
             Same simple path at head office or any branch — fewer clicks, clearer words.
           </p>
         </div>
-        <div className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-accent/25 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-32 -left-16 size-80 rounded-full bg-white/10 blur-3xl" />
-      </div>
-      <div className="relative flex flex-1 items-center justify-center bg-[radial-gradient(ellipse_at_top,_hsl(178_49%_70%/0.18),_transparent_55%),linear-gradient(180deg,_hsl(160_33%_98%),_white)] p-6 sm:p-10">
-        <div className="w-full max-w-md">
-          <div className="mb-8 flex items-center gap-2 lg:hidden">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Printer className="size-5" />
-            </div>
-            <span className="font-display text-xl font-semibold text-foreground">PrintHouse</span>
+
+        <div className="w-full max-w-md justify-self-center lg:justify-self-end">
+          <div className="mb-7 flex items-center gap-3 lg:hidden">
+            <img src="/mesi-logo.png" alt="MESI" className="size-12 rounded-xl object-cover shadow-md shadow-black/20" />
+            <span className="font-display text-2xl font-semibold text-black">MESI</span>
           </div>
           <Outlet />
         </div>

@@ -27,6 +27,7 @@ export interface Branch {
   city?: string | null;
   timezone: string;
   is_active: boolean;
+  is_central?: boolean;
   manager_user_id?: number | null;
   manager?: User | null;
   created_at: string;
@@ -146,16 +147,21 @@ export interface Order {
   creator?: User | null;
   assigned_manager_id?: number | null;
   assigned_manager?: User | null;
+  assigned_receptionist_id?: number | null;
+  assigned_receptionist?: User | null;
   status: OrderStatus;
   held_from_status?: OrderStatus | null;
   priority: OrderPriority;
   source: "walk_in" | "phone" | "email" | "portal";
-  currency: string;
-  subtotal: number;
-  discount: number;
-  tax: number;
-  total: number;
-  paid_amount: number;
+  /** False for designers and workshop staff: the API leaves out every money field. */
+  can_see_money?: boolean;
+  currency?: string;
+  subtotal?: number;
+  discount?: number;
+  tax?: number;
+  total?: number;
+  paid_amount?: number;
+  balance_due?: number;
   due_date?: string | null;
   promised_at?: string | null;
   notes?: string | null;
@@ -246,6 +252,7 @@ export interface DesignRequest {
   order_id: number;
   order?: Order | null;
   order_item_id?: number | null;
+  order_item?: OrderItem | null;
   branch_id: number;
   requested_by: number;
   assigned_designer_id?: number | null;

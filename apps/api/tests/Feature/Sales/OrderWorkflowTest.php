@@ -137,4 +137,75 @@ class OrderWorkflowTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('message', 'Invalid order state transition from [draft] to [confirmed].');
     }
+
+    private function orderPayload(): array
+    {
+        return [
+            'customer_id' => $this->customer->id,
+            'items' => [[
+                'product_id' => $this->product->id,
+                'qty' => 10,
+                'unit' => $this->product->unit,
+            ]],
+        ];
+    }
+
+    #[Test]
+    public function receptionists_with_separate_inboxes_get_unique_order_numbers(): void
+    {
+        // Regression: the number generator went through BranchScope, so a receptionist
+        // who could not "see" another's orders reused their number → unique violation.
+        $other = User::factory()->create([
+            'branch_id' => $this->branch->id,
+            'is_active' => true,
+        ]);
+        $other->assignRole(RoleName::BranchReceptionist->value);
+
+        $first = $this->actingAs($this->receptionist)
+            ->postJson('/api/v1/orders', $this->orderPayload())
+            ->assertCreated()
+            ->json('data.number');
+
+        $second = $this->actingAs($other)
+            ->postJson('/api/v1/orders', $this->orderPayload())
+            ->assertCreated()
+            ->json('data.number');
+
+        $this->assertNotSame($first, $second);
+    }
+
+    #[Test]
+    public function per_page_is_clamped(): void
+    {
+        $this->actingAs($this->receptionist)
+            ->getJson('/api/v1/orders?per_page=100000')
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 100);
+    }
+
+    #[Test]
+    public function items_cannot_be_replaced_once_production_or_design_exists(): void
+    {
+        $this->actingAs($this->receptionist);
+
+        $orderId = $this->postJson('/api/v1/orders', $this->orderPayload())
+            ->assertCreated()
+            ->json('data.id');
+
+        $order = \App\Models\Order::query()->findOrFail($orderId);
+        \App\Models\DesignRequest::query()->create([
+            'order_id' => $order->id,
+            'order_item_id' => $order->items()->first()->id,
+            'branch_id' => $order->branch_id,
+            'requested_by' => $this->receptionist->id,
+            'status' => \App\Enums\DesignRequestStatus::Pending,
+            'priority' => $order->priority,
+        ]);
+
+        $this->putJson("/api/v1/orders/{$orderId}", $this->orderPayload())
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('items');
+
+        $this->assertSame(1, \App\Models\DesignRequest::query()->withoutGlobalScopes()->count());
+    }
 }

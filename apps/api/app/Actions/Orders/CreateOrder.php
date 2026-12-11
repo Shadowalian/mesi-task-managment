@@ -34,6 +34,10 @@ class CreateOrder
         ?string $notes = null,
         ?string $currency = 'USD',
         ?string $dueDate = null,
+        ?string $promisedAt = null,
+        ?int $assignedReceptionistId = null,
+        float $advanceAmount = 0,
+        ?float $quotedTotal = null,
     ): Order {
         return DB::transaction(function () use (
             $branch,
@@ -45,22 +49,35 @@ class CreateOrder
             $notes,
             $currency,
             $dueDate,
+            $promisedAt,
+            $assignedReceptionistId,
+            $advanceAmount,
+            $quotedTotal,
         ): Order {
             $order = Order::query()->create([
                 'number' => $this->orderNumberGenerator->generate($branch),
                 'branch_id' => $branch->getKey(),
                 'customer_id' => $customer->getKey(),
                 'created_by' => $creator->getKey(),
+                'assigned_receptionist_id' => $assignedReceptionistId,
                 'status' => OrderStatus::Draft,
                 'priority' => $priority,
                 'source' => $source,
                 'currency' => $currency,
                 'notes' => $notes,
                 'due_date' => $dueDate,
+                'promised_at' => $promisedAt,
+                'paid_amount' => 0,
             ]);
 
+            // One query for all products instead of one per line item.
+            $products = \App\Models\Product::query()
+                ->whereIn('id', array_column($items, 'product_id'))
+                ->get()
+                ->keyBy('id');
+
             foreach ($items as $position => $itemData) {
-                $product = \App\Models\Product::query()->find($itemData['product_id']);
+                $product = $products->get((int) $itemData['product_id']);
 
                 $order->items()->create([
                     'product_id' => $itemData['product_id'],
@@ -80,6 +97,29 @@ class CreateOrder
             }
 
             $this->orderPricingService->recalculate($order);
+            $order->refresh();
+
+            if ($quotedTotal !== null && $quotedTotal >= 0) {
+                $order->total = round($quotedTotal, 2);
+                $order->subtotal = round($quotedTotal, 2);
+                $order->save();
+            }
+
+            if ($advanceAmount > 0) {
+                $order->paid_amount = round($advanceAmount, 2);
+                $order->save();
+
+                $this->activityLogger->log(
+                    subject: $order,
+                    event: 'order.advance_recorded',
+                    properties: [
+                        'amount' => (float) $order->paid_amount,
+                        'currency' => $order->currency,
+                    ],
+                    description: "Advance payment of {$order->paid_amount} {$order->currency} recorded on create.",
+                    causer: $creator,
+                );
+            }
 
             $this->activityLogger->log(
                 subject: $order,

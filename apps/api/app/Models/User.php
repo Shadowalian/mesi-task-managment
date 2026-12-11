@@ -57,20 +57,45 @@ class User extends Authenticatable
         return $this->belongsToMany(Branch::class)->withTimestamps();
     }
 
+    /**
+     * Per-instance memo. BranchScope calls accessibleBranchIds() on every scoped
+     * query (including each eager-loaded relation), so without this a single
+     * list request fires the same branch_user lookup many times.
+     *
+     * @var array{key: ?int, ids: array<int, int>}|null
+     */
+    private ?array $accessibleBranchIdsCache = null;
+
     /** @return array<int, int> */
     public function accessibleBranchIds(): array
     {
+        $key = $this->branch_id !== null ? (int) $this->branch_id : null;
+
+        if (! $this->relationLoaded('branches')
+            && $this->accessibleBranchIdsCache !== null
+            && $this->accessibleBranchIdsCache['key'] === $key) {
+            return $this->accessibleBranchIdsCache['ids'];
+        }
+
         if ($this->relationLoaded('branches')) {
             $ids = $this->branches->pluck('id')->all();
         } else {
             $ids = $this->branches()->pluck('branches.id')->all();
         }
 
-        if ($this->branch_id !== null) {
-            $ids[] = (int) $this->branch_id;
+        if ($key !== null) {
+            $ids[] = $key;
         }
 
-        return array_values(array_unique(array_map('intval', $ids)));
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        $this->accessibleBranchIdsCache = ['key' => $key, 'ids' => $ids];
+
+        return $ids;
+    }
+
+    public function flushAccessibleBranchIds(): void
+    {
+        $this->accessibleBranchIdsCache = null;
     }
 
     public function canAccessBranch(?int $branchId): bool
@@ -104,6 +129,8 @@ class User extends Authenticatable
         }
 
         $this->branches()->sync($ids);
+        $this->flushAccessibleBranchIds();
+        $this->unsetRelation('branches');
 
         $primary = $primaryBranchId ?? $this->branch_id;
         if ($primary !== null && in_array((int) $primary, $ids, true)) {

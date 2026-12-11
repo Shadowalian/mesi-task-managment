@@ -31,6 +31,10 @@ class BranchPolicy
 
     public function delete(User $user, Branch $branch): bool
     {
+        if ($branch->isCentral()) {
+            return false;
+        }
+
         return $user->can('branches.manage');
     }
 }

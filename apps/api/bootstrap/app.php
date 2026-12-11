@@ -2,6 +2,7 @@
 
 use App\Exceptions\BranchScopeViolation;
 use App\Exceptions\InvalidStateTransition;
+use App\Http\Middleware\ClampPagination;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\ResolveActiveBranch;
@@ -20,10 +21,15 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->statefulApi();
+        // Cookie/CSRF SPA auth only when explicitly enabled (local same-origin).
+        // Production Vercel ↔ Railway uses Bearer tokens — statefulApi would CSRF-fail.
+        if (filter_var(env('SANCTUM_STATEFUL_API', false), FILTER_VALIDATE_BOOLEAN)) {
+            $middleware->statefulApi();
+        }
 
         $middleware->api(prepend: [
             ForceJsonResponse::class,
+            ClampPagination::class,
         ]);
 
         $middleware->alias([

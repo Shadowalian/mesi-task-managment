@@ -8,8 +8,8 @@ export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <aside className="hidden w-64 shrink-0 border-r border-sidebar-border bg-sidebar lg:block">
+    <div className="flex min-h-screen bg-transparent">
+      <aside className="hidden w-64 shrink-0 overflow-hidden border-r border-sidebar-border/60 lg:block">
         <Sidebar />
       </aside>
 
@@ -21,7 +21,7 @@ export function AppLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar onMenuClick={() => setMobileOpen(true)} />
-        <main className="flex-1 overflow-auto bg-background">
+        <main className="flex-1 overflow-auto bg-transparent">
           <Outlet />
         </main>
       </div>

@@ -97,27 +97,55 @@ class DesignRequestController extends Controller
             'due_at' => ['nullable', 'date'],
         ]);
 
+        $designer = User::query()->findOrFail($data['assigned_designer_id']);
+        if (! $designer->hasRole('designer') && ! $designer->hasRole('super_admin')) {
+            return response()->json([
+                'message' => 'Pick a designer account.',
+                'errors' => ['assigned_designer_id' => ['That user is not a designer.']],
+            ], 422);
+        }
+
         $stateMachine->assertTransition($designRequest->status, DesignRequestStatus::Assigned);
 
         $designRequest->update([
-            'assigned_designer_id' => $data['assigned_designer_id'],
+            'assigned_designer_id' => $designer->id,
             'status' => DesignRequestStatus::Assigned,
             'assigned_at' => now(),
             'due_at' => $data['due_at'] ?? $designRequest->due_at,
         ]);
 
+        // Keep the parent job visible in the designer board column.
+        $order = $designRequest->order()->withoutGlobalScopes()->first();
+        if ($order !== null && $order->status === OrderStatus::Confirmed) {
+            app(TransitionOrderStatus::class)->execute(
+                order: $order,
+                to: OrderStatus::WaitingDesign,
+                changedBy: $request->user(),
+                reason: 'Design request assigned to designer.',
+            );
+        }
+
         $activityLogger->log(
             subject: $designRequest,
             event: 'design_request.assigned',
-            properties: ['assigned_designer_id' => $data['assigned_designer_id']],
+            properties: ['assigned_designer_id' => $designer->id],
             description: 'Design request assigned.',
             causer: $request->user(),
         );
 
-        $designer = User::query()->find($data['assigned_designer_id']);
-        $designer?->notify(new DesignAssignedNotification($designRequest));
+        try {
+            $designer->notify(new DesignAssignedNotification(
+                $designRequest->fresh() ?? $designRequest,
+            ));
+        } catch (\Throwable) {
+            // Assignment already saved; notification must not roll it back.
+        }
 
-        return DesignRequestResource::make($designRequest->fresh(['assignedDesigner']));
+        return DesignRequestResource::make(
+            $designRequest->fresh(['assignedDesigner'])?->load([
+                'order' => fn ($q) => $q->withoutGlobalScopes(),
+            ]) ?? $designRequest,
+        );
     }
 
     public function start(

@@ -3,18 +3,22 @@
 namespace App\Services\Design;
 
 use App\Models\DesignRequest;
-use Illuminate\Support\Facades\DB;
 
 class DesignVersionService
 {
+    /**
+     * Next version number for a design request.
+     *
+     * Caller must already hold a row lock on the design request (e.g. lockForUpdate
+     * in UploadDesignVersion). Postgres rejects FOR UPDATE with aggregate functions,
+     * so we never lock+max() in one query.
+     */
     public function nextVersionNumber(DesignRequest $designRequest): int
     {
-        return DB::transaction(function () use ($designRequest): int {
-            $current = $designRequest->versions()
-                ->lockForUpdate()
-                ->max('version_number');
+        $current = $designRequest->versions()
+            ->orderByDesc('version_number')
+            ->value('version_number');
 
-            return ((int) $current) + 1;
-        });
+        return ((int) $current) + 1;
     }
 }

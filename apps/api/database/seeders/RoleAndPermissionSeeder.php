@@ -66,7 +66,6 @@ class RoleAndPermissionSeeder extends Seeder
 
         Role::firstOrCreate(['name' => RoleName::BranchReceptionist->value, 'guard_name' => 'web'])
             ->syncPermissions([
-                'branches.view',
                 'users.view',
                 'customers.view',
                 'customers.manage',
@@ -76,6 +75,8 @@ class RoleAndPermissionSeeder extends Seeder
                 'design_requests.view',
                 'design_requests.manage',
                 'design_versions.review',
+                'production.view',
+                'production.manage',
                 'deliveries.view',
                 'deliveries.manage',
                 'products.view',

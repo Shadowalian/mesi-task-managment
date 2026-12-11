@@ -20,6 +20,7 @@ class BranchResource extends JsonResource
             'city' => $this->city,
             'timezone' => $this->timezone,
             'is_active' => $this->is_active,
+            'is_central' => (bool) $this->is_central,
             'manager_user_id' => $this->manager_user_id,
             'manager' => UserResource::make($this->whenLoaded('manager')),
             'created_at' => $this->created_at,

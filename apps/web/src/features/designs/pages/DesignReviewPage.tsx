@@ -28,7 +28,7 @@ import {
   submitDesignVersion,
   uploadDesignVersion,
 } from "@/features/designs/api";
-import { attachmentDownloadPath } from "@/features/orders/attachments-api";
+import { openAttachment, openDesignVersion } from "@/features/orders/attachments-api";
 
 export function DesignReviewPage() {
   const { id } = useParams<{ id: string }>();
@@ -50,10 +50,15 @@ export function DesignReviewPage() {
     user?.roles?.includes("designer") ||
     user?.roles?.includes("super_admin") ||
     user?.roles?.includes("manager");
-  const isChecker =
-    user?.roles?.includes("branch_receptionist") ||
-    user?.roles?.includes("manager") ||
-    user?.roles?.includes("super_admin");
+  // Receptionist checks day-to-day; managers / head office can always check too.
+  const assignedReceptionistId = request?.order?.assigned_receptionist_id;
+  const isManager =
+    user?.roles?.includes("manager") || user?.roles?.includes("super_admin");
+  const isChecker = isManager
+    ? true
+    : assignedReceptionistId
+      ? Number(assignedReceptionistId) === Number(user?.id)
+      : !!user?.roles?.includes("branch_receptionist");
 
   const canUpload =
     isDesigner &&
@@ -97,7 +102,7 @@ export function DesignReviewPage() {
   const approve = useMutation({
     mutationFn: (versionId: number) => approveDesignVersion(versionId),
     onSuccess: () => {
-      toast.success("Approved — sent to workshop");
+      toast.success("Design approved — next: send to workshop");
       invalidate();
     },
     onError: (e) => toast.error(getApiErrorMessage(e)),
@@ -186,11 +191,20 @@ export function DesignReviewPage() {
                 className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm"
               >
                 <span className="truncate font-medium">{file.original_name}</span>
-                <a href={attachmentDownloadPath(file)} target="_blank" rel="noreferrer">
-                  <Button type="button" size="sm" variant="outline">
-                    <Download className="size-4" /> Open
-                  </Button>
-                </a>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    try {
+                      await openAttachment(file);
+                    } catch (error) {
+                      toast.error(getApiErrorMessage(error));
+                    }
+                  }}
+                >
+                  <Download className="size-4" /> Open
+                </Button>
               </div>
             ))}
           </CardContent>
@@ -219,7 +233,20 @@ export function DesignReviewPage() {
                       {DESIGN_VERSION_STATUS_LABELS[v.status]} · {formatDateTime(v.created_at)}
                     </p>
                   </div>
-                  <div className="flex gap-1">
+                  <div className="flex flex-wrap gap-1">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={async () => {
+                        try {
+                          await openDesignVersion(v);
+                        } catch (error) {
+                          toast.error(getApiErrorMessage(error));
+                        }
+                      }}
+                    >
+                      <Download className="size-4" /> Open
+                    </Button>
                     {v.status === "draft" && isDesigner && (
                       <Button size="sm" variant="outline" onClick={() => submit.mutate(v.id)}>
                         Send for check

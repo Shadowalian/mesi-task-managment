@@ -11,6 +11,7 @@ describe("cn", () => {
   });
 
   it("handles conditional classes", () => {
-    expect(cn("base", false && "hidden", "text-sm")).toBe("base text-sm");
+    const isHidden: boolean = false;
+    expect(cn("base", isHidden && "hidden", "text-sm")).toBe("base text-sm");
   });
 });

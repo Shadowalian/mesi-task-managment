@@ -2,11 +2,10 @@
 
 namespace App\Providers;
 
-use App\Events\OrderStatusChanged;
-use App\Listeners\HandleOrderStatusChanged;
+use App\Models\PersonalAccessToken;
 use App\Support\BranchContext;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -23,6 +22,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Event::listen(OrderStatusChanged::class, HandleOrderStatusChanged::class);
+        // NOTE: HandleOrderStatusChanged is auto-discovered from app/Listeners.
+        // Registering it here as well made it run twice per status change
+        // (duplicate notifications, doubled cascading transitions).
+
+        Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
     }
 }

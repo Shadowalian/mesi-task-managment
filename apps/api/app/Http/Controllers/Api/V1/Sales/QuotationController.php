@@ -65,7 +65,9 @@ class QuotationController extends Controller
             $prefix = $sequenceGenerator->monthlyPrefix('QT');
             $number = $sequenceGenerator->next($prefix, function () use ($prefix) {
                 $latest = Quotation::query()
-                    ->where('number', 'like', $prefix.'-%')
+                    // Numbers are globally unique: ignore branch scope and soft deletes.
+                    ->withoutGlobalScopes()
+                    ->whereLike('number', $prefix.'-%')
                     ->lockForUpdate()
                     ->orderByDesc('number')
                     ->value('number');

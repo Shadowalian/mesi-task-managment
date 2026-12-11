@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { fetchCurrentUser, loginRequest, logoutRequest } from "@/features/auth/api";
-import { registerUnauthorizedHandler } from "@/lib/api/client";
+import { getAuthToken, registerUnauthorizedHandler, setAuthToken } from "@/lib/api/client";
 import type { LoginFormValues } from "@/features/auth/schema";
 import type { User } from "@/types/models";
 
@@ -29,6 +29,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
+    if (!getAuthToken()) {
+      setUser(null);
+      setStatus("unauthenticated");
+      return;
+    }
     setStatus("loading");
     try {
       const me = await fetchCurrentUser();
@@ -38,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(me);
       setStatus("authenticated");
     } catch {
+      setAuthToken(null);
       setUser(null);
       setStatus("unauthenticated");
     }
@@ -49,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     registerUnauthorizedHandler(() => {
+      setAuthToken(null);
       setUser(null);
       setStatus("unauthenticated");
     });

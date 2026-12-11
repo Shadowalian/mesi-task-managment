@@ -45,5 +45,6 @@ export interface ListQueryParams {
   search?: string;
   status?: string;
   branch_id?: number | string;
-  [key: string]: string | number | undefined;
+  mine?: boolean | number | string;
+  [key: string]: string | number | boolean | undefined;
 }

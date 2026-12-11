@@ -46,7 +46,16 @@ class ProductionJobController extends Controller
         $this->authorize('view', $productionJob);
 
         return ProductionJobResource::make($productionJob->load([
-            'order.customer', 'orderItem.product', 'assignee', 'machine', 'stageEvents.operator',
+            'order.customer',
+            'order.attachments' => fn ($q) => $q->withoutGlobalScopes()->with('uploader'),
+            'order.designRequests' => fn ($q) => $q->withoutGlobalScopes()->with([
+                'assignedDesigner',
+                'versions' => fn ($vq) => $vq->orderByDesc('version_number'),
+            ]),
+            'orderItem.product',
+            'assignee',
+            'machine',
+            'stageEvents.operator',
         ]));
     }
 

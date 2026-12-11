@@ -26,7 +26,7 @@ class StartJob
                 OrderStatus::PendingPayment->value => OrderStatus::Confirmed,
             ];
 
-            $current = Order::query()->lockForUpdate()->findOrFail($order->getKey());
+            $current = Order::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($order->getKey());
             $note = $reason ?? 'Job started by receptionist.';
 
             while (isset($path[$current->status->value])) {

@@ -67,6 +67,7 @@ class DesignVersionController extends Controller
         DesignVersionStateMachine $versionStateMachine,
         DesignRequestStateMachine $requestStateMachine,
         ActivityLogger $activityLogger,
+        UploadDesignVersion $uploadDesignVersion,
     ) {
         $this->authorize('create', $designVersion);
 
@@ -82,6 +83,7 @@ class DesignVersionController extends Controller
         if ($designRequest !== null) {
             $requestStateMachine->assertTransition($designRequest->status, DesignRequestStatus::SubmittedForReview);
             $designRequest->update(['status' => DesignRequestStatus::SubmittedForReview]);
+            $uploadDesignVersion->notifyReviewers($designRequest->fresh(), $designVersion->fresh());
         }
 
         $activityLogger->log(

@@ -40,32 +40,48 @@ class AttachmentController extends Controller
         /** @var Model $attachable */
         $attachable = $modelClass::query()->findOrFail($data['attachable_id']);
 
-        $attachment = $attachmentService->store(
-            attachable: $attachable,
-            file: $data['file'],
-            uploader: $request->user(),
-            branchId: $data['branch_id'] ?? null,
-            visibility: isset($data['visibility'])
-                ? AttachmentVisibility::from($data['visibility'])
-                : AttachmentVisibility::Internal,
-        );
+        // Must be able to see the record being attached to.
+        $this->authorize('view', $attachable);
+
+        // An explicit branch_id would re-home the file; only allow the user's own branches.
+        if (isset($data['branch_id']) && ! $request->user()->canAccessBranch((int) $data['branch_id'])) {
+            abort(403, 'You cannot attach files to that branch.');
+        }
+
+        try {
+            $attachment = $attachmentService->store(
+                attachable: $attachable,
+                file: $data['file'],
+                uploader: $request->user(),
+                branchId: $data['branch_id'] ?? null,
+                visibility: isset($data['visibility'])
+                    ? AttachmentVisibility::from($data['visibility'])
+                    : AttachmentVisibility::Internal,
+            );
+        } catch (\InvalidArgumentException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors' => ['file' => [$e->getMessage()]],
+            ], 422);
+        }
 
         return AttachmentResource::make($attachment->load('uploader'))
             ->response()
             ->setStatusCode(201);
     }
 
-    public function download(Attachment $attachment)
+    public function download(int $attachment)
     {
-        $this->authorize('view', $attachment);
+        $model = Attachment::query()->withoutGlobalScopes()->findOrFail($attachment);
+        $this->authorize('view', $model);
 
-        $disk = Storage::disk($attachment->disk);
+        $disk = Storage::disk($model->disk);
 
-        if (! $disk->exists($attachment->path)) {
+        if (! $disk->exists($model->path)) {
             abort(404, 'File not found.');
         }
 
-        return $disk->download($attachment->path, $attachment->original_name);
+        return $disk->download($model->path, $model->original_name);
     }
 
     public function destroy(Attachment $attachment, AttachmentService $attachmentService)

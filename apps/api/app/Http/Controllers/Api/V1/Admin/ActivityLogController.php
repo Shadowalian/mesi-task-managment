@@ -18,7 +18,7 @@ class ActivityLogController extends Controller
             ->when($request->filled('branch_id'), fn ($q) => $q->where('branch_id', $request->integer('branch_id')))
             ->when($request->filled('subject_type'), fn ($q) => $q->where('subject_type', $request->string('subject_type')->toString()))
             ->when($request->filled('subject_id'), fn ($q) => $q->where('subject_id', $request->integer('subject_id')))
-            ->when($request->filled('event'), fn ($q) => $q->where('event', 'like', '%'.$request->string('event')->toString().'%'))
+            ->when($request->filled('event'), fn ($q) => $q->whereLike('event', '%'.$request->string('event')->toString().'%'))
             ->when($request->filled('causer_id'), fn ($q) => $q->where('causer_id', $request->integer('causer_id')))
             ->orderByDesc('created_at')
             ->paginate($request->integer('per_page', 30));

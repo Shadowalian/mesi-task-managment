@@ -35,10 +35,10 @@ class SearchController extends Controller
                 fn ($q) => $q->where('branch_id', $request->user()->branch_id),
             )
             ->where(function ($q) use ($like) {
-                $q->where('name', 'like', $like)
-                    ->orWhere('code', 'like', $like)
-                    ->orWhere('phone', 'like', $like)
-                    ->orWhere('email', 'like', $like);
+                $q->whereLike('name', $like)
+                    ->orWhereLike('code', $like)
+                    ->orWhereLike('phone', $like)
+                    ->orWhereLike('email', $like);
             })
             ->limit(10)
             ->get();
@@ -50,8 +50,8 @@ class SearchController extends Controller
                 fn ($q) => $q->where('branch_id', $request->user()->branch_id),
             )
             ->where(function ($q) use ($like) {
-                $q->where('number', 'like', $like)
-                    ->orWhere('notes', 'like', $like);
+                $q->whereLike('number', $like)
+                    ->orWhereLike('notes', $like);
             })
             ->limit(10)
             ->get();
@@ -62,7 +62,7 @@ class SearchController extends Controller
                 ! $request->user()->can('branches.view_all'),
                 fn ($q) => $q->where('branch_id', $request->user()->branch_id),
             )
-            ->where('number', 'like', $like)
+            ->whereLike('number', $like)
             ->limit(10)
             ->get();
 

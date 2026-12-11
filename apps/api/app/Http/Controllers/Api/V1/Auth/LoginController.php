@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 class LoginController extends Controller
@@ -19,36 +19,30 @@ class LoginController extends Controller
             'remember' => ['sometimes', 'boolean'],
         ]);
 
-        $remember = (bool) ($credentials['remember'] ?? false);
+        /** @var User|null $user */
+        $user = User::query()->where('email', $credentials['email'])->first();
 
-        if (! Auth::attempt([
-            'email' => $credentials['email'],
-            'password' => $credentials['password'],
-        ], $remember)) {
+        if ($user === null || ! Hash::check($credentials['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['These credentials do not match our records.'],
             ]);
         }
 
-        /** @var User $user */
-        $user = Auth::user();
-
         if (! $user->is_active) {
-            Auth::logout();
-
             throw ValidationException::withMessages([
                 'email' => ['Your account has been deactivated. Please contact an administrator.'],
             ]);
         }
 
-        if ($request->hasSession()) {
-            $request->session()->regenerate();
-        }
-
         $user->forceFill(['last_login_at' => now()])->saveQuietly();
+        $user->tokens()->where('name', 'web')->delete();
 
+        $token = $user->createToken('web')->plainTextToken;
         $user->load(['branch', 'branches', 'roles', 'permissions']);
 
-        return UserResource::make($user)->response();
+        return response()->json([
+            'data' => UserResource::make($user)->resolve(),
+            'token' => $token,
+        ]);
     }
 }

@@ -3,91 +3,101 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  /* Light luxury: expensive green + aqua + white */
-  --background: 160 33% 98%;
-  --foreground: 160 28% 12%;
+  /* Yellow dominant + black */
+  --background: 48 100% 96%;
+  --foreground: 0 0% 6%;
 
-  --card: 0 0% 100%;
-  --card-foreground: 160 28% 12%;
+  --card: 50 100% 98%;
+  --card-foreground: 0 0% 6%;
 
-  --popover: 0 0% 100%;
-  --popover-foreground: 160 28% 12%;
+  --popover: 50 100% 98%;
+  --popover-foreground: 0 0% 6%;
 
-  --primary: 155 46% 33%;
-  --primary-foreground: 0 0% 100%;
+  --primary: 48 100% 50%;
+  --primary-foreground: 0 0% 4%;
 
-  --secondary: 158 32% 92%;
-  --secondary-foreground: 158 35% 22%;
+  --secondary: 45 90% 88%;
+  --secondary-foreground: 0 0% 10%;
 
-  --accent: 178 49% 70%;
-  --accent-foreground: 180 40% 14%;
+  --accent: 42 100% 45%;
+  --accent-foreground: 0 0% 4%;
 
-  --muted: 158 28% 94%;
-  --muted-foreground: 160 12% 40%;
+  --muted: 46 55% 90%;
+  --muted-foreground: 0 0% 32%;
 
-  --destructive: 350 70% 52%;
+  --destructive: 0 75% 45%;
   --destructive-foreground: 0 0% 100%;
 
-  --success: 152 55% 36%;
+  --success: 90 45% 32%;
   --success-foreground: 0 0% 100%;
 
-  --warning: 38 92% 50%;
-  --warning-foreground: 30 40% 12%;
+  --warning: 38 100% 48%;
+  --warning-foreground: 0 0% 6%;
 
-  --border: 158 22% 88%;
-  --input: 158 22% 88%;
-  --ring: 155 46% 33%;
+  --border: 45 40% 78%;
+  --input: 45 40% 78%;
+  --ring: 48 100% 45%;
 
-  --radius: 0.85rem;
+  --radius: 0.95rem;
 
   --font-display: "Fraunces", ui-serif, Georgia, serif;
   --font-body: "Outfit", ui-sans-serif, system-ui, sans-serif;
 
-  --sidebar: 0 0% 100%;
-  --sidebar-foreground: 160 28% 16%;
-  --sidebar-border: 158 22% 90%;
-  --sidebar-accent: 155 46% 33%;
+  --sidebar: 48 100% 52%;
+  --sidebar-foreground: 0 0% 6%;
+  --sidebar-border: 42 70% 38%;
+  --sidebar-accent: 0 0% 6%;
+
+  --brand-yellow: 48 100% 50%;
+  --brand-yellow-soft: 48 100% 72%;
+  --brand-yellow-deep: 42 100% 42%;
+  --brand-black: 0 0% 6%;
 }
 
 .dark {
-  --background: 160 20% 8%;
-  --foreground: 158 25% 94%;
+  --background: 0 0% 6%;
+  --foreground: 48 100% 72%;
 
-  --card: 160 18% 11%;
-  --card-foreground: 158 25% 94%;
+  --card: 0 0% 10%;
+  --card-foreground: 48 90% 88%;
 
-  --popover: 160 18% 11%;
-  --popover-foreground: 158 25% 94%;
+  --popover: 0 0% 10%;
+  --popover-foreground: 48 90% 88%;
 
-  --primary: 155 42% 48%;
-  --primary-foreground: 160 30% 8%;
+  --primary: 48 100% 50%;
+  --primary-foreground: 0 0% 4%;
 
-  --secondary: 160 16% 18%;
-  --secondary-foreground: 158 30% 90%;
+  --secondary: 0 0% 14%;
+  --secondary-foreground: 48 90% 80%;
 
-  --accent: 178 40% 45%;
-  --accent-foreground: 180 30% 96%;
+  --accent: 42 100% 48%;
+  --accent-foreground: 0 0% 4%;
 
-  --muted: 160 14% 16%;
-  --muted-foreground: 158 12% 62%;
+  --muted: 0 0% 14%;
+  --muted-foreground: 45 20% 65%;
 
-  --destructive: 350 65% 48%;
+  --destructive: 0 70% 48%;
   --destructive-foreground: 0 0% 100%;
 
-  --success: 152 45% 42%;
+  --success: 90 40% 40%;
   --success-foreground: 0 0% 100%;
 
-  --warning: 38 85% 52%;
-  --warning-foreground: 30 40% 10%;
+  --warning: 42 100% 50%;
+  --warning-foreground: 0 0% 4%;
 
-  --border: 160 14% 20%;
-  --input: 160 14% 20%;
-  --ring: 155 42% 48%;
+  --border: 0 0% 20%;
+  --input: 0 0% 20%;
+  --ring: 48 100% 50%;
 
-  --sidebar: 160 22% 9%;
-  --sidebar-foreground: 158 20% 90%;
-  --sidebar-border: 160 14% 16%;
-  --sidebar-accent: 155 42% 48%;
+  --sidebar: 0 0% 8%;
+  --sidebar-foreground: 48 100% 70%;
+  --sidebar-border: 48 60% 28%;
+  --sidebar-accent: 48 100% 50%;
+
+  --brand-yellow: 48 100% 50%;
+  --brand-yellow-soft: 48 80% 35%;
+  --brand-yellow-deep: 42 100% 42%;
+  --brand-black: 0 0% 4%;
 }
 
 @theme inline {
@@ -134,9 +144,22 @@
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply text-foreground antialiased;
     font-family: var(--font-body);
     font-feature-settings: "ss01";
+    background-color: hsl(var(--background));
+    background-image:
+      radial-gradient(1100px 560px at 0% -8%, hsl(var(--brand-yellow) / 0.55), transparent 55%),
+      radial-gradient(900px 480px at 100% 0%, hsl(var(--brand-yellow-soft) / 0.45), transparent 50%),
+      linear-gradient(165deg, hsl(48 100% 94%) 0%, hsl(46 90% 90%) 45%, hsl(42 80% 88%) 100%);
+    background-attachment: fixed;
+  }
+
+  .dark body {
+    background-image:
+      radial-gradient(900px 480px at 0% -10%, hsl(var(--brand-yellow) / 0.18), transparent 55%),
+      radial-gradient(800px 420px at 100% 0%, hsl(var(--brand-yellow-deep) / 0.2), transparent 50%),
+      linear-gradient(165deg, hsl(0 0% 5%) 0%, hsl(0 0% 8%) 55%, hsl(45 20% 8%) 100%);
   }
 
   h1, h2, h3, h4, .font-display {
@@ -144,7 +167,8 @@
   }
 
   ::selection {
-    background-color: hsl(var(--primary) / 0.2);
+    background-color: hsl(var(--primary) / 0.45);
+    color: hsl(var(--brand-black));
   }
 }
 
@@ -154,7 +178,7 @@
     height: 6px;
   }
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background-color: hsl(var(--border));
+    background-color: hsl(var(--brand-black) / 0.35);
     border-radius: 999px;
   }
   .scrollbar-thin::-webkit-scrollbar-track {
@@ -162,6 +186,48 @@
   }
 
   .card-shadow {
-    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.03), 0 10px 28px -14px rgb(45 122 90 / 0.18);
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.06), 0 14px 36px -16px hsl(0 0% 0% / 0.35);
+  }
+
+  .candy-nav {
+    background-image:
+      linear-gradient(
+        160deg,
+        hsl(var(--brand-yellow)) 0%,
+        hsl(var(--brand-yellow-soft)) 42%,
+        hsl(var(--brand-yellow-deep)) 100%
+      );
+  }
+
+  .dark .candy-nav {
+    background-image:
+      linear-gradient(
+        160deg,
+        hsl(0 0% 6%) 0%,
+        hsl(0 0% 10%) 50%,
+        hsl(42 60% 12%) 100%
+      );
+  }
+
+  .candy-topbar {
+    background-image:
+      linear-gradient(
+        90deg,
+        hsl(var(--brand-yellow) / 0.92) 0%,
+        hsl(50 100% 94% / 0.88) 48%,
+        hsl(var(--brand-yellow-soft) / 0.85) 100%
+      );
+    backdrop-filter: blur(14px);
+    border-bottom-color: hsl(var(--brand-black) / 0.12) !important;
+  }
+
+  .dark .candy-topbar {
+    background-image:
+      linear-gradient(
+        90deg,
+        hsl(0 0% 8% / 0.95) 0%,
+        hsl(0 0% 10% / 0.9) 50%,
+        hsl(42 40% 12% / 0.92) 100%
+      );
   }
 }

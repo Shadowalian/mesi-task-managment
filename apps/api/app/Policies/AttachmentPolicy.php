@@ -28,15 +28,29 @@ class AttachmentPolicy
 
         $attachable = $attachment->attachable;
 
+        if (! $attachable instanceof Order) {
+            return false;
+        }
+
         // Designers can open brief files on jobs assigned to them (any office).
-        if ($attachable instanceof Order && $user->hasRoleName(\App\Enums\RoleName::Designer)) {
+        if ($user->hasRoleName(\App\Enums\RoleName::Designer)) {
             return $attachable->designRequests()
                 ->withoutGlobalScopes()
                 ->where('assigned_designer_id', $user->id)
                 ->exists();
         }
 
-        return false;
+        // Workshop people need the client brief/design files on jobs assigned to them.
+        if ($user->hasRoleName(\App\Enums\RoleName::WorkshopReceptionist)) {
+            return $attachable->productionJobs()
+                ->withoutGlobalScopes()
+                ->where('assigned_to', $user->id)
+                ->exists();
+        }
+
+        // The receptionist a job was handed to runs its desk, even from another office.
+        return $attachable->assigned_receptionist_id !== null
+            && (int) $attachable->assigned_receptionist_id === (int) $user->id;
     }
 
     public function create(User $user): bool

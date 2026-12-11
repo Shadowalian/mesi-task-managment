@@ -265,6 +265,8 @@ export function UsersListPage() {
             <TableBody>
               {data.data.map((u) => {
                 const isSelf = u.id === me?.id;
+                const isProtectedManager =
+                  u.roles.includes("manager") || u.roles.includes("super_admin");
                 return (
                   <TableRow key={u.id}>
                     <TableCell>
@@ -302,7 +304,8 @@ export function UsersListPage() {
                           <Button
                             size="icon"
                             variant="ghost"
-                            disabled={isSelf || statusMutation.isPending}
+                            disabled={isSelf || isProtectedManager || statusMutation.isPending}
+                            title={isProtectedManager ? "Manager cannot be deactivated" : undefined}
                             onClick={() =>
                               statusMutation.mutate({ id: u.id, is_active: !u.is_active })
                             }
@@ -314,15 +317,17 @@ export function UsersListPage() {
                               <UserCheck className="size-4" />
                             )}
                           </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            disabled={isSelf}
-                            onClick={() => setDeleteTarget(u)}
-                            aria-label="Delete person"
-                          >
-                            <Trash2 className="size-4 text-destructive" />
-                          </Button>
+                          {!isProtectedManager ? (
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              disabled={isSelf}
+                              onClick={() => setDeleteTarget(u)}
+                              aria-label="Delete person"
+                            >
+                              <Trash2 className="size-4 text-destructive" />
+                            </Button>
+                          ) : null}
                         </div>
                       </TableCell>
                     ) : null}

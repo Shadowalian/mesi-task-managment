@@ -2,7 +2,6 @@
 
 namespace App\Actions\Production;
 
-use App\Enums\OrderStatus;
 use App\Enums\ProductionJobStatus;
 use App\Models\Order;
 use App\Models\ProductionJob;
@@ -11,7 +10,6 @@ use App\Services\Audit\ActivityLogger;
 use App\Services\Production\ProductionRoutingService;
 use App\Services\Production\WorkshopResolver;
 use App\Support\SequenceGenerator;
-use App\Actions\Orders\TransitionOrderStatus;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -21,7 +19,6 @@ class GenerateProductionJobs
         private readonly ProductionRoutingService $routingService,
         private readonly WorkshopResolver $workshopResolver,
         private readonly SequenceGenerator $sequenceGenerator,
-        private readonly TransitionOrderStatus $transitionOrderStatus,
         private readonly ActivityLogger $activityLogger,
     ) {}
 
@@ -29,7 +26,11 @@ class GenerateProductionJobs
     public function execute(Order $order, User $actor): Collection
     {
         return DB::transaction(function () use ($order, $actor): Collection {
-            $order = Order::query()->lockForUpdate()->with('items.product')->findOrFail($order->getKey());
+            $order = Order::query()
+                ->withoutGlobalScopes()
+                ->lockForUpdate()
+                ->with('items.product')
+                ->findOrFail($order->getKey());
             $workshop = $this->workshopResolver->forOrder($order);
 
             $jobs = collect();
@@ -57,14 +58,9 @@ class GenerateProductionJobs
                 $jobs->push($job);
             }
 
-            if ($jobs->isNotEmpty() && $order->status === OrderStatus::WaitingProduction) {
-                $this->transitionOrderStatus->execute(
-                    order: $order,
-                    to: OrderStatus::Printing,
-                    changedBy: $actor,
-                    reason: 'Production jobs generated.',
-                );
-            }
+            // Stay on waiting_production until a receptionist assigns a workshop person.
+            // Auto-jumping to printing hid the "Send to workshop" step and left jobs
+            // unassigned (workshop board only shows jobs assigned to the user).
 
             $this->activityLogger->log(
                 subject: $order,
@@ -84,6 +80,8 @@ class GenerateProductionJobs
 
         return $this->sequenceGenerator->next($prefix, function () use ($prefix): int {
             $latest = ProductionJob::query()
+                // Numbers are globally unique: ignore branch scope and soft deletes.
+                ->withoutGlobalScopes()
                 ->where('number', 'like', $prefix.'-%')
                 ->lockForUpdate()
                 ->orderByDesc('number')
